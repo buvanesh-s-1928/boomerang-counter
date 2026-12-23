@@ -1,0 +1,10 @@
+.venv/
+node_modules/
+web/dist/
+data/
+data-hq/
+assets/
+__pycache__/
+.pytest_cache/
+web/public/mediapipe/
+.claude/

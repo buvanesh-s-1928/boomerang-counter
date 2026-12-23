@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ScoopOS audit, open-source options and roadmap</title>
+<meta name="claude:search" content="A plain-language report on the ScoopOS ice cream shop system: what was built for head office and many branches, what a code audit found, which open-source tools may be used, and what to do next. Read-only page with tables.">
+<style>
+body{font:16px/1.55 system-ui,sans-serif;color:#0b1b33;max-width:860px;margin:0 auto;padding:28px 18px;background:#f7f9fd}
+h1{font-size:28px;margin:0 0 4px}h2{margin-top:34px;border-bottom:2px solid #e1e8f2;padding-bottom:6px}
+table{border-collapse:collapse;width:100%;margin:10px 0;background:#fff}td,th{border:1px solid #e1e8f2;padding:8px 10px;text-align:left;vertical-align:top;font-size:15px}th{background:#eef3fb}
+.hi{color:#d92d3a;font-weight:700}.med{color:#b86e00;font-weight:700}.ok{color:#0f9d6b;font-weight:700}.mute{color:#5d6c85}
+</style></head><body>
+<h1>ScoopOS for Boomerang: status, audit and roadmap</h1>
+<p class="mute">Prepared 10 December 2026. Tests: 102 passing. The audit was read-only; its findings were checked against the code where noted.</p>
+
+<h2>1. What is now built</h2>
+<table>
+<tr><th>Area</th><th>What it does</th></tr>
+<tr><td>Kiosk tubs</td><td>A customer fills a tub; the screen shows an estimate and the counter weighs it. The bill uses the real weight.</td></tr>
+<tr><td>Head office (<code>/hq</code>)</td><td>Company, regions, districts, branches. Branch and district managers see only their own branches. Leaderboards on ten measures, growth against the period before, rank movement, district and region comparison, side-by-side branch comparison, top staff, busiest hours, a "needs a call today" list, and a summary text to forward.</td></tr>
+<tr><td>Boomerang Score</td><td>0 to 100: SOP 35%, cash 20%, routines 15%, growth 15%, control (voids and critical alerts) 15%. A missing figure counts as middling, never perfect.</td></tr>
+<tr><td>Branch sync</td><td>Every 10 minutes a branch sends daily totals only (no video, audio or phone numbers). Retries are safe. Branches keep working with no internet.</td></tr>
+<tr><td>Fixes from audit</td><td>Halves now round up in bills and weight prices (₹94.50 had billed as ₹94). Audio upload size is checked before reading.</td></tr>
+</table>
+
+<h2>2. Audit findings still open</h2>
+<table>
+<tr><th>Risk</th><th>Finding</th><th>Suggested fix</th></tr>
+<tr><td class="hi">High</td><td>Kiosk, speech and sensor endpoints need no sign-in; spam orders hurt the score; fake readings can hide a dead freezer.</td><td>Device keys, rate limits, keep shop network private.</td></tr>
+<tr><td class="hi">High</td><td>PIN lockout is per IP and resets on restart; staff list is public; first visitor can claim owner.</td><td>Per-user lockout stored in the database; setup only from the shop computer.</td></tr>
+<tr><td class="hi">High</td><td>Staff can set any line price; a ₹1 bill clears a ₹300 handover.</td><td>Server prices from the menu; compare amounts; record discounts with a reason.</td></tr>
+<tr><td class="hi">High</td><td>Backups: once a day, no photos or secrets, no restore tool, no copy off the machine.</td><td>Hourly backup, include photos, test restore, copy to cloud storage.</td></tr>
+<tr><td class="hi">High</td><td>One failure in the background loop stops alerts, reports and backups.</td><td>Wrap each job separately and alert the owner when one keeps failing.</td></tr>
+<tr><td class="hi">High</td><td>Discipline score has no passing check; camera events are posted from staff browsers; the microphone can be switched off with no penalty.</td><td>Record passes; sign events from the camera process; count mic downtime.</td></tr>
+<tr><td class="med">Medium</td><td>Cash count is not blind; ₹20 tolerance; no recount; no audit trail for settings and PIN changes; no manager role in a shop.</td><td>Hide expected until counted; log every change; add a manager role.</td></tr>
+<tr><td class="med">Medium</td><td>Menu state is global to the process, so one shop per process.</td><td>Run one process per branch (what the design already assumes).</td></tr>
+</table>
+
+<h2>2b. Reading this honestly</h2>
+<p>The audit reviewed code and ran one calculation. It did not run the app. Items marked high are risks if the system is reachable by strangers; on a private shop network the exposure is smaller. I have not yet fixed them.</p>
+
+<h2>3. Open-source options (licence must be checked on each model card before shipping)</h2>
+<table>
+<tr><th>Need</th><th>Option</th><th>Note</th></tr>
+<tr><td>Speech to text</td><td>faster-whisper (MIT)</td><td>Already in use.</td></tr>
+<tr><td>English and Hindi voice</td><td>Kokoro (Apache-2.0)</td><td>Already in use.</td></tr>
+<tr><td class="hi">Regional voices</td><td>Piper (GPL-3.0)</td><td>Legal risk if you distribute the software. Run it as a separate optional program, or replace it, and check each voice's licence.</td></tr>
+<tr><td>Regional text</td><td>Names are AI-drafted</td><td>Have a native speaker of each language review them.</td></tr>
+</table>
+
+<h2>4. Next steps</h2>
+<ol>
+<li>Fix the high audit items above, starting with prices from the server, backups and sign-in.</li>
+<li>Put head office on a small cloud server with https and give each branch its key.</li>
+<li>Have native speakers review Hindi, Tamil, Telugu, Kannada and Malayalam names.</li>
+<li>Have an allergen-qualified person review the allergen lists.</li>
+<li>Decide the Piper question before any distribution.</li>
+</ol>
+</body></html>

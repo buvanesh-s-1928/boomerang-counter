@@ -1,0 +1,102 @@
+/* Boomerang design layer: loaded after styles.css. A parlour-counter look: pistachio and berry on warm paper,
+   big touch targets, one loud moment per screen (the hero on sign-in, the orb on the kiosk). */
+:root {
+  --ink: #2a1b2e; --ink2: #5a4a5e; --mute: #85768a; --line: #eadfe0; --bg: #faf5f0; --card: #fff;
+  --blue: #0b8a74; --blue-d: #076a59; --blue-t: #dff4ee;          /* primary: pistachio teal (kept under the old names) */
+  --berry: #e23d78; --berry-t: #fde6ee; --mango: #ffb020; --mango-t: #fff1cf; --cocoa: #4a2a22;
+  --mint: #12935f; --mint-t: #dcf5e8; --red: #c9302c; --red-t: #fde8e6; --amber: #a86400; --amber-t: #fff0d0;
+  --r: 20px; --shadow: 0 1px 1px rgba(42, 27, 46, .05), 0 12px 32px -18px rgba(74, 42, 34, .35);
+  font-size: 16px;
+}
+body { background: radial-gradient(60% 40% at 100% 0%, #ffe9d4 0%, transparent 70%), var(--bg); }
+h1, h2, h3 { font-variation-settings: 'wdth' 100; letter-spacing: -.025em; }
+.card > h3 { font-size: 20px; }
+
+/* top bar: never wraps, calmer, brand first */
+.top { gap: 16px; padding: 10px 28px; background: rgba(255, 250, 245, .9); border-bottom: 1px solid var(--line); }
+.top > *, .top nav a, .who, .dots { white-space: nowrap; }
+.top nav { gap: 2px; background: #f3e9e3; padding: 4px; border-radius: 999px; }
+.top nav a { padding: 8px 16px; font-size: 15px; } .top nav a:hover { background: rgba(255, 255, 255, .7); }
+.top nav a[aria-current] { background: var(--cocoa); color: #fff; box-shadow: 0 6px 14px -8px var(--cocoa); }
+.brand { font-size: 20px; } .brand svg { width: 38px; height: 26px; }
+.who .btn { padding: 6px 12px; }
+@media (max-width: 1100px) { .top .dots { display: none; } .top { padding: 10px 14px; } }
+@media (max-width: 760px) { .top { gap: 8px 12px; } .top nav { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .top nav::-webkit-scrollbar { display: none; } .top nav a { padding: 7px 10px; font-size: 14px; } .who span:not(.avatar) { display: none; } .brand span, .brand { font-size: 17px; } }
+
+/* controls: 48px touch targets, soft press */
+.btn { min-height: 44px; padding: 10px 20px; border-radius: 14px; font-weight: 650; border: 1.5px solid #e3d5d3; background: #fff; transition: transform .08s, box-shadow .15s, background .15s; }
+.btn:hover { background: #fff8f4; box-shadow: 0 6px 14px -10px var(--cocoa); } .btn:active { transform: translateY(1px) scale(.99); }
+.btn.sm { min-height: 36px; padding: 6px 14px; font-size: 14px; border-radius: 12px; }
+.btn.primary { background: var(--blue); border-color: var(--blue); box-shadow: 0 10px 20px -12px var(--blue); } .btn.primary:hover { background: var(--blue-d); }
+.btn.big { min-height: 56px; font-size: 18px; border-radius: 18px; }
+input, select, textarea { min-height: 44px; border-radius: 12px; border: 1.5px solid #e3d5d3; background: #fff; padding: 9px 14px; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 4px var(--blue-t); }
+.chip { font-weight: 650; }
+
+/* segmented controls and tabs */
+.seg { display: inline-flex; gap: 2px; padding: 4px; background: #f3e9e3; border: 0; border-radius: 999px; width: fit-content; max-width: 100%; align-items: center; }
+.seg button { border: 0; background: transparent; padding: 8px 16px; border-radius: 999px; font-weight: 650; color: var(--ink2); min-height: 38px; }
+.seg button.on { background: #fff; color: var(--ink); box-shadow: 0 4px 12px -6px var(--cocoa); }
+.seg button:disabled { opacity: .55; color: var(--mute); }
+.seg.wrap { flex-wrap: wrap; border-radius: 18px; }
+.tabs { background: #f3e9e3; border-radius: 999px; padding: 4px; box-shadow: none; scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
+.tabs button[aria-selected="true"] { background: var(--cocoa); color: #fff; }
+@media (max-width: 600px) { .tabs button { padding: 8px 12px; font-size: 13.5px; } }
+
+/* tables */
+.table th { font-size: 12.5px; letter-spacing: .02em; color: var(--mute); font-weight: 650; }
+.table td, .table th { padding: 12px 10px; } .table tbody tr:hover { background: #fffaf5; }
+
+/* sign-in: the loud moment. Berry to mango, with scoops stacking up. */
+.auth .art { background: radial-gradient(90% 70% at 15% 0%, #ffcf6e 0%, #f0508a 48%, #7a1f5c 100%); }
+.auth .art h1 { font-size: clamp(42px, 6vw, 76px); line-height: .98; max-width: 9ch; text-shadow: 0 2px 30px rgba(74, 20, 50, .35); }
+.auth .art p { opacity: .95; }
+.auth .art::before, .auth .art::after { content: ''; position: absolute; border-radius: 50%; }
+.auth .art::before { width: 300px; height: 300px; right: 8%; top: 12%; background: radial-gradient(circle at 35% 30%, #fff6 0, #fff0 40%), #ffd9e6; box-shadow: 0 40px 60px -30px #7a1f5c; }
+.auth .art::after { width: 210px; height: 210px; right: 26%; top: 34%; background: radial-gradient(circle at 35% 30%, #fff7 0, #fff0 45%), #ffe08a; box-shadow: 0 30px 50px -28px #7a1f5c; }
+.auth .art .arc { opacity: .3; }
+.auth .art > * { position: relative; z-index: 1; }
+.auth .art .brand { color: #fff; }
+@media (max-width: 800px) {
+  .auth .art { background: linear-gradient(155deg, #c2306a 0%, #7a1f5c 65%, #4a1238 100%); }
+  .auth .art::before { width: 150px; height: 150px; right: -30px; top: -30px; opacity: .45; }
+  .auth .art::after { width: 110px; height: 110px; right: 12%; top: auto; bottom: -40px; opacity: .35; }
+  .auth .art .arc { opacity: .16; }
+}
+.person { border-radius: 20px; border-color: #eadfe0; padding: 20px 10px; } .person:hover { transform: translateY(-2px); box-shadow: 0 14px 24px -16px var(--cocoa); }
+.pad button { padding: 18px 0; border-radius: 16px; border-color: #eadfe0; } .pad button:hover { background: #fff8f4; }
+
+/* floor/owner details */
+.page { padding: 28px; gap: 22px; }
+@media (max-width: 640px) { .page { padding: 16px; gap: 16px; } }
+.banner { background: var(--cocoa); }
+.banner:not(.warn) a { color: #ffe08a; font-weight: 700; text-decoration: underline; }
+.banner.warn { background: var(--amber-t); color: var(--ink); border: 1px solid #f0d494; text-align: left; }
+.banner.warn a { color: var(--blue-d); font-weight: 700; text-decoration: underline; }
+
+/* demo bar (pitch mode only): a floating pill, out of the way */
+.demobar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 18px;
+  background: var(--cocoa); color: #fff; border-radius: 999px; box-shadow: 0 20px 40px -16px rgba(0, 0, 0, .55); max-width: calc(100vw - 24px); }
+.demobar ol { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.demobar li { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, .1); white-space: nowrap; }
+.demobar li.done { background: rgba(18, 147, 95, .45); } .demobar li.now { background: var(--mango); color: var(--cocoa); font-weight: 700; }
+.demobar button { border: 0; padding: 8px 14px; border-radius: 999px; background: rgba(255, 255, 255, .14); color: #fff; font-weight: 650; min-height: 36px; }
+.demobar button.go { background: var(--mango); color: var(--cocoa); } .demobar .note { font-size: 12px; opacity: .8; }
+@media (max-width: 900px) { .demobar ol { display: none; } }
+
+/* kiosk: warm and glowing instead of navy */
+.kiosk { background: radial-gradient(70% 55% at 30% 0%, #8a2f63 0%, #3a1a33 55%, #231120 100%); }
+.kiosk .side { border-radius: 32px; background: #fffaf5; }
+.scoop { border-radius: 20px; border-color: #eadfe0; transition: transform .12s, box-shadow .15s, border-color .15s; } .scoop:hover { transform: translateY(-2px); box-shadow: 0 14px 22px -16px var(--cocoa); }
+.hint button { font-size: 17px; padding: 12px 20px; }
+.token .n { color: var(--berry); }
+.say { font-size: clamp(26px, 3.4vw, 46px); }
+.mic-start { background: rgba(35, 17, 32, .9); }
+.mic-start .btn.primary, .mic-start button.primary { background: var(--berry); border-color: var(--berry); }
+.demobar button { white-space: nowrap; }
+@media (max-width: 600px) {
+  .demobar { flex-wrap: wrap; justify-content: center; border-radius: 20px; padding: 8px 10px; gap: 6px; bottom: 10px; }
+  .demobar button { padding: 6px 10px; font-size: 13px; min-height: 32px; }
+}
+body:has(.demobar) .page { padding-bottom: 112px; }
+@media (max-width: 600px) { body:has(.demobar) .page { padding-bottom: 140px; } }
