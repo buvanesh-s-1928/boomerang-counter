@@ -1,56 +1,70 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import type { Flavour } from './api'
 
-/** The Boomerang mark: a boomerang that always comes back. */
-export function Logo({ id = 'lg' }: { id?: string }) {
+export function Mark({ size = 28, className }: { size?: number; className?: string }) {
   return (
-    <svg viewBox="0 0 48 32" aria-hidden>
-      <defs><linearGradient id={id} x1="0" x2="1"><stop offset="0" stopColor="#0b8a74" /><stop offset="1" stopColor="#e23d78" /></linearGradient></defs>
-      <path d="M3 25C9 6 33 1 45 13c-10-4-23-2-30 6-2 2-3.500 4.500-4 7L3 25Z" fill={`url(#${id})`} />
+    <svg className={className} width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden>
+      <path d="M6 26.5 11.2 9.8Q12.7 5.4 17.1 6.9L27.6 10.8" stroke="currentColor" strokeWidth="6.6" strokeLinecap="round" />
     </svg>
   )
 }
 
-export function Ring({ value, size = 168 }: { value: number | null; size?: number }) {
-  const r = 52, c = 2 * Math.PI * r, v = value ?? 0
-  const color = value === null ? 'var(--line)' : v >= 90 ? 'var(--mint)' : v >= 75 ? 'var(--blue)' : v >= 60 ? 'var(--mango)' : 'var(--red)'
+const OWN = new Set('almond blackcurrant brownie bubblegum butterscotch chai chikoo coconut coffee cookies dark fig guava hazelnut jamun kesarpista litchi mango mint oatmilk paan peanut rose saltedcaramel strawberry unicorn vanilla walnut'.split(' '))
+export const hasPhoto = (id: string) => OWN.has(id)
+/** One scoop, photographed on the 3D set. A flavour the owner added borrows the plainest scoop and tints it. */
+export function Scoop({ f, className = '' }: { f: Pick<Flavour, 'id' | 'color'>; className?: string }) {
+  if (OWN.has(f.id)) return <img className={`scoop ${className}`} src={`/scoops/${f.id}.webp`} alt="" draggable={false} />
+  return <span className={`scoop own ${className}`} style={{ '--c': f.color } as CSSProperties}><img src="/scoops/coconut.webp" alt="" draggable={false} /></span>
+}
+
+/** A few scoops side by side, for lists. */
+export const Scoops = ({ of }: { of: Pick<Flavour, 'id' | 'color'>[] }) => <span className="scoops">{of.map((f) => <Scoop key={f.id} f={f} />)}</span>
+
+export function Pad({ value, onChange, max = 5 }: { value: string; onChange: (v: string) => void; max?: number }) {
+  const press = (k: string) => onChange(k === 'back' ? value.slice(0, -1) : (value + k).slice(0, max))
+  const now = useRef(press), el = useRef<HTMLDivElement>(null); now.current = press
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).tagName === 'INPUT') return
+      if (/^\d$/.test(e.key)) now.current(e.key)
+      if (e.key === 'Backspace') now.current('back')
+      if (e.key === 'Enter' && (el.current?.contains(e.target as Node) || !(e.target as HTMLElement).closest('button'))) { e.preventDefault(); el.current?.closest('form')?.requestSubmit() }
+    }
+    addEventListener('keydown', key); return () => removeEventListener('keydown', key)
+  }, [])
   return (
-    <div className="ring" style={{ width: size }}>
-      <svg viewBox="0 0 120 120"><circle className="t" cx="60" cy="60" r={r} /><circle className="v" cx="60" cy="60" r={r} stroke={color} strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} /></svg>
-      <div className="c"><b>{value ?? '–'}</b><span>out of 100</span></div>
+    <div className="pad" ref={el}>
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'back'].map((k, i) => k === '' ? <span key={i} /> : (
+        <button key={i} type="button" onClick={() => press(k)} aria-label={k === 'back' ? 'Delete last digit' : k}>
+          {k === 'back' ? <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5h11v14H9l-6-7z" /><path d="m12 9.5 5 5m0-5-5 5" /></svg> : k}
+        </button>
+      ))}
     </div>
   )
 }
 
-export function Bar({ label, value, note }: { label: string; value: number | null; note?: string }) {
-  const color = value === null ? 'var(--line)' : value >= 90 ? 'var(--mint)' : value >= 75 ? 'var(--blue)' : value >= 60 ? 'var(--mango)' : 'var(--red)'
+export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => { const d = ref.current!; d.showModal(); (d.querySelector<HTMLElement>('input, select') ?? d).focus(); return () => d.close() }, [])
   return (
-    <div className="bar"><div className="row between"><span>{label}</span><b className="num">{value === null ? 'No checks yet' : value}</b></div>
-      <div className="t"><div className="v" style={{ width: `${value ?? 0}%`, background: color }} /></div>{note && <small className="mute">{note}</small>}</div>
+    <dialog ref={ref} tabIndex={-1} className={wide ? 'wide' : ''} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }} aria-label={title}>
+      <div className="dialog">
+        <header><h2>{title}</h2><button className="quiet" onClick={onClose}>Close</button></header>
+        {children}
+      </div>
+    </dialog>
   )
 }
 
-export function Modal({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) d.showModal(); if (!open && d.open) d.close() }, [open])
-  return <dialog ref={ref} onClose={onClose}>{open && children}</dialog>
-}
-
-export function Field({ label, hint, children, wide }: { label: string; hint?: string; children: ReactNode; wide?: boolean }) {
-  return <label className={wide ? 'field wide' : 'field'}>{label}{children}{hint && <small>{hint}</small>}</label>
-}
-
-export function useNow(ms = 1000) {
-  const [n, setN] = useState(Date.now())
-  useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t) }, [ms])
-  return n / 1000
-}
-
-/** Runs an async action and says what happened, in one place. */
-export function useAction(toast: (t: string, bad?: boolean) => void) {
-  const [busy, setBusy] = useState(false)
-  const run = async <T,>(fn: () => Promise<T>, ok?: string): Promise<T | undefined> => {
-    setBusy(true)
-    try { const r = await fn(); if (ok) toast(ok); return r } catch (e) { toast((e as Error).message, true) } finally { setBusy(false) }
+/** Runs an action, holds the button while it works, and keeps what went wrong next to it. */
+export function useAct() {
+  const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const act = async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
+    if (busy) return
+    setBusy(true); setError('')
+    try { return await fn() } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
-  return { busy, run }
+  return { busy, error, act, setError }
 }
+
+export const Problem = ({ children }: { children: ReactNode }) => (children ? <p className="problem" role="alert">{children}</p> : null)

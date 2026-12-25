@@ -1,67 +1,65 @@
-# Boomerang Ice Creams: counter, kiosk and owner reports
+# Boomerang
 
-One program for the whole shop. It runs on the shop computer.
+Weigh, bill and get paid: the counter for Boomerang Ice Creams. One program, two screens and the customer's phone.
 
-- **Kiosk** (`/kiosk`): customers say "Hey Boomerang" and order by voice, or tap, in English or हिन्दी. They can change scoops, cone and toppings on screen, undo, and scan a UPI QR to pay. Orders get a token number and wait at the counter.
-- **Counter** (`/counter`): staff take payment (UPI QR, preview the bill first), print or WhatsApp the GST bill, mark flavours sold out, and tick the opening and closing routines.
-- **Floor** (`/floor`): shop camera (phone use, empty counter), freezer temperatures, bills against served orders.
-- **Owner** (`/owner`): a five-step setup guide, the day's score, sales, patterns (busy hours, phone use by hour, best sellers), alerts to review, bills, team, and every setting.
+## Start it on a Windows laptop
 
-## Install (once, needs internet)
+    powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 
-    scripts/setup.sh        # installs, builds, downloads the voice models (about 450 MB; set SCOOPOS_HINDI=0 to skip Hindi listening)
-    scripts/start.sh        # then open http://localhost:8000
+You need Python 3.12 or newer, and Node. The first run installs the rest and downloads an 89 MB model. Then open
 
-The first screen creates the owner PIN. Add staff under **Owner > Team**. To start automatically when the Mac logs in: `scripts/install-autostart-mac.sh`. Windows: `scripts/windows.ps1` (untested).
+- `http://localhost:8000` for the staff
+- `http://localhost:8000/customer` on the customer's screen
 
-Open the kiosk with `scripts/kiosk.sh` (Chrome, full screen, microphone pre-allowed). The microphone only works on `localhost` or HTTPS, so run the browser on the shop computer or put HTTPS in front.
+The first screen asks for your name and a PIN.
 
-## Set up in Owner > Settings
+## A sale
 
-1. **Shop and GST:** name, address, GSTIN, GST rate. Tick "confirmed" only after your CA agrees (ice cream rates differ for parlours and restaurants).
-2. **Hours and routines:** opening and closing times and checklists.
-3. **You and your alerts:** where reports and alerts go, and which severity is sent instantly.
-4. **WhatsApp, Telegram, email:** paste the tokens, then press Test. WhatsApp needs a Business Cloud API number and approved templates (bill, report, alert); the Settings page explains each.
-5. **Reports:** end of day, weekly and monthly summaries, sent when due. Missed ones are sent on the next start.
-6. **Voice:** pick a voice and preview it.
-7. **Camera:** a webcam, or an RTSP address for a CCTV camera (needs `ffmpeg`).
-8. **Sensors:** add freezers; copy the generated ESPHome file onto an ESP32 with a temperature probe.
+1. Pick the flavours, or press **Scan flavour** and use the laptop's camera or a photo.
+2. Put the tub on the scale. Without a scale, press **Use the practice scale** and hold **Hold to scoop**. You can also type the weight.
+3. Press **Show QR**. The customer scans it, and the bill opens on their phone.
+4. The sale is saved. They can email the bill to themselves or send it on WhatsApp.
 
-## Languages
+**Demo mode is on at first.** No money moves, and the bill says so. To show a real UPI QR, turn it off in Settings and enter the shop's UPI ID. UPI doesn't report back here, so check the money arrived before pressing **Money received**.
 
-English, Hindi, Tamil, Telugu, Kannada and Malayalam. The kiosk answers in the language the customer speaks or taps, and switches if they say the name of another language. Hindi uses the Kokoro voice; the four south Indian languages use one Piper voice each (`scripts/voices_regional.sh`, about 70 MB each). A language only shows on the kiosk once its voice is installed.
+## The pages
 
-Listening is the weak spot: the small multilingual model mishears in noise and with mixed speech. Set `SCOOPOS_STT_HI=small` before starting for better results (a 460 MB download, slower). The touch menu always works. Every line was drafted by an AI, so have a fluent speaker per language read `backend/scoopos/phrases.py` and `backend/scoopos/langs/` before launch. To add a language, copy one file in `langs/`, list it in `langs/__init__.py` and add its voice to `scripts/voices_regional.sh`.
+| Page | What it does |
+|---|---|
+| Sell | Flavours, weight, price, QR or cash |
+| Scan | Tells the flavour from a picture. Correct it once and it remembers |
+| Bills | Every bill by day, print, cancel, export a month |
+| Today | Today's sales, or 30 days with what sells, busy hours and tubs running out |
+| Flavours | Names, prices, sold out, and what is left in each tub |
+| Routine | Opening and closing lists, freezer temperature |
+| Camera | Notices a phone in hand or an empty counter |
+| Settings | Shop, GST, prices, email, people, and a sample month for showing the reports |
 
-See `DEPLOYMENT_GAPS.md` for everything still missing before a real launch.
+## Phones that are not on your Wi-Fi
 
-## Payments
+Install Cloudflare's tunnel once with `winget install Cloudflare.cloudflared`. `start.ps1` then opens a public link by itself. Only bill pages can be reached from outside.
 
-Owner > Settings > UPI and rewards: enter your shop UPI ID. The kiosk and counter then show a QR with the exact amount. The money goes straight to your bank; this system never sees it and cannot confirm it arrived, so staff press "Payment received" only after checking their UPI app or bank SMS.
+## Emailing bills
 
-## What the system checks
+In Settings enter a Gmail address and an app password. Google gives app passwords to accounts with 2-step verification turned on.
 
-Spoken service script (greeting, add-on offer, total, payment, thanks) per bill, opening and closing routines on time, freezer temperature and offline sensors, phone use behind the counter, an empty counter, kiosk orders served but never billed, microphone offline. Each raises an alert; the owner reviews them as real or false alarm, and dismissed ones stop counting against the score.
+## How the scanner decides
 
-## Data and safety
+It joins two readers. CLIP ViT-B/32, OpenAI's ready-made model (MIT licence), knows what things look like. A colour reader measures the shades, swirls and pieces. Both run in the browser, so no picture leaves the computer.
 
-Everything stays on this computer in `data/` (SQLite, a daily backup, keeps 14). Tokens are kept in `data/secrets.json` (owner-only permissions) and are never sent back to the browser. Only whether each script phrase was heard is stored, never the audio. Tell staff the counter microphone and camera are in use; Settings has a notice you can edit.
+It was measured on changed copies of the 28 menu pictures, not on real ice cream: 110 of 112 were right. **Real tubs will look different, so teach it first:** scan each tub, and correct it when it is wrong.
 
-## Known limits
+## On the Raspberry Pi
 
-- WhatsApp, email and Telegram were tested against simulated servers, not live accounts. Send a test from Settings before relying on them.
-- CCTV (RTSP) and the ESP32 sensor were not tested on real hardware.
-- The counter microphone cannot tell staff from customers. Kiosk speech is muted out of it.
-- Walk-up sales cannot be matched to handovers; only kiosk orders are.
-- Hindi speech recognition is basic (see Languages). Cart lines on screen stay in English.
-- The UPI QR is only as good as the UPI ID you enter; test it with your own phone first.
-- Voice accuracy in a noisy shop with strong accents is unmeasured. Try it at the counter first.
-- Menu allergens are sample data. Replace them with your verified list.
+`scripts\send-to-pi.ps1 user@address`, then on the Pi `bash scripts/setup-pi.sh`. The camera that reads the scale's display is set up in `scale/`.
 
-## Pitch demo
+## Before real use
 
-`SCOOPOS_DEMO=1 scripts/start.sh` loads sample data and a demo bar. `scripts/reset.sh` resets it. Never use demo mode in the shop.
+- Have your accountant confirm the GST rate.
+- Tell your team when the counter camera is on. Its photos are deleted after seven days.
+- Back up the `data/` folder. It holds every bill.
 
 ## Tests
 
-    cd backend && uv run pytest
+    cd server && pip install -e ".[dev]" && python -m pytest
+    cd scale && python -m pytest

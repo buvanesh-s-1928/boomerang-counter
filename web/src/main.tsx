@@ -1,122 +1,62 @@
-import '@fontsource-variable/bricolage-grotesque/wdth.css'
-import '@fontsource-variable/fraunces'
-import '@fontsource-variable/nunito-sans'
-import '@fontsource-variable/inter'
-import './styles.css'
-import './design.css'
-import './gelato.css'
-import { Component, lazy, Suspense, type ReactNode } from 'react'
+import '@fontsource-variable/anek-latin/wdth.css'
+import './theme.css'
+import './film.css'
+import { Component, lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Login, Setup } from './Auth'
-import { LiveProvider, useLive } from './live'
-import { GelatoShell } from './GelatoShell'
-import { ServiceScripts } from './components/ServiceScripts'
-import { VoiceProvider } from './voice/VoiceContext'
+import { api, type Me, type Menu, type Sale } from './api'
+import { useSocket } from './live'
+import { Mark } from './ui'
+import { WatchProvider, useWatch } from './watch'
+import Sell from './Sell'
+import SignIn from './SignIn'
 
-const Floor = lazy(() => import('./Floor'))
-const Scoops = lazy(() => import('./pages/Scoops'))
-const ServiceRoutines = lazy(() => import('./pages/ServiceRoutines'))
-const TodaysFlavours = lazy(() => import('./pages/TodaysFlavours'))
-const BillHistory = lazy(() => import('./pages/BillHistory'))
-const Analysis = lazy(() => import('./pages/Analysis'))
-const OwnerOverview = lazy(() => import('./pages/OwnerOverview'))
-const StaffActivity = lazy(() => import('./pages/StaffActivity'))
-const OwnerBillHistory = lazy(() => import('./pages/OwnerBillHistory'))
-const StockFlavours = lazy(() => import('./pages/StockFlavours'))
-const AnalysisFinance = lazy(() => import('./pages/AnalysisFinance'))
-const OwnerFloor = lazy(() => import('./pages/OwnerFloor'))
-const Hq = lazy(() => import('./Hq'))
+const Customer = lazy(() => import('./Customer')), Bills = lazy(() => import('./Bills')), Today = lazy(() => import('./Today'))
+const Flavours = lazy(() => import('./Flavours')), Camera = lazy(() => import('./Camera')), Scan = lazy(() => import('./Scan')), Setup = lazy(() => import('./Setup')), Routine = lazy(() => import('./Routine'))
+const PAGES = [['/', 'Sell'], ['/scan', 'Scan'], ['/bills', 'Bills'], ['/today', 'Today'], ['/flavours', 'Flavours'], ['/routine', 'Routine'], ['/camera', 'Camera'], ['/settings', 'Settings']] as const
 
-const GELATO_PATHS = ['/scoops', '/counter', '/service', '/flavours', '/bills', '/analysis', '/owner', '/owner/activity', '/owner/bills', '/owner/stock', '/owner/finance']
+function Counter() {
+  const [me, setMe] = useState<Me | null>(null), [down, setDown] = useState(false)
+  const load = useCallback(() => { api<Me>('me').then((m) => { setMe(m); setDown(false) }).catch(() => setDown(true)) }, [])
+  useEffect(() => { load(); addEventListener('signed-out', load); return () => removeEventListener('signed-out', load) }, [load])
+  useEffect(() => { if (!down) return; const t = setInterval(load, 2000); return () => clearInterval(t) }, [down, load])
+  if (!me) return down ? <p className="blank">Waiting for the counter to start</p> : null
+  return me.user ? <WatchProvider><Desk me={me} onOut={load} /></WatchProvider> : <SignIn me={me} onIn={load} />
+}
 
-function App() {
-  const { pub, state, path, go } = useLive()
-  if (!pub) return null
-  if (pub.setup_needed) return <Setup />
-  if (!pub.user) return <Login />
-  const owner = pub.user.role === 'owner'
-
-  if (path === '/' || (path !== '/floor' && !GELATO_PATHS.includes(path))) {
-    queueMicrotask(() => go(owner ? '/owner' : '/scoops'))
-    return null
-  }
-
-  if (path === '/floor') {
-    if (owner) {
-      return (
-        <Suspense fallback={null}>
-          {state ? (
-            <OwnerFloor />
-          ) : (
-            <div className="gelato-app" style={{ gridTemplateColumns: '1fr', placeItems: 'center' }}>
-              <div className="g-card" style={{ padding: '28px 36px' }}>Opening the parlour…</div>
-            </div>
-          )}
-        </Suspense>
-      )
-    }
-    return (
+function Desk({ me, onOut }: { me: Me; onOut: () => void }) {
+  const [path, setPath] = useState(location.pathname)
+  const { state, online } = useSocket<{ sale: Sale; rev: number }>('staff')
+  const [menu, setMenu] = useState<Menu | null>(null)
+  const watch = useWatch()
+  useEffect(() => { api<Menu>('menu').then(setMenu).catch(() => {}) }, [state?.rev])
+  useEffect(() => { if (menu) watch.emptyAfter(menu.camera.empty_s) }, [menu?.camera.empty_s])
+  useEffect(() => { const f = () => setPath(location.pathname); addEventListener('popstate', f); return () => removeEventListener('popstate', f) }, [])
+  const owner = me.user!.role === 'owner', pages = PAGES.filter(([p]) => owner || p === '/' || p === '/scan' || p === '/routine' || p === '/bills')
+  const here = pages.some(([p]) => p === path) ? path : '/'
+  const go = (p: string) => { history.pushState(null, '', p); setPath(p); scrollTo(0, 0) }
+  if (!state || !menu) return null
+  const scale = state.sale.scale
+  if (path === '/scan') return <Suspense fallback={null}><Scan menu={menu} onClose={() => go('/')} onUse={async (id) => { const had = state.sale.stage === 'done' ? [] : state.sale.tub.flavours; await api('sale/flavours', { flavours: [...new Set([...had, id])].slice(-4) }, 'PUT').catch(() => {}); go('/') }} /></Suspense>
+  return (
+    <div className="desk">
+      <header className="bar">
+        <a className="brand" href="/" onClick={(e) => { e.preventDefault(); go('/') }}><Mark /><span>Boomerang</span></a>
+        <nav>{pages.map(([p, name]) => <a key={p} href={p} aria-current={p === here ? 'page' : undefined} onClick={(e) => { if (!e.ctrlKey && !e.metaKey) { e.preventDefault(); go(p) } }}>{name}</a>)}</nav>
+        <p className="status" data-on={scale.online || undefined}>{!online ? 'Reconnecting' : scale.online ? (scale.test ? 'Practice scale' : 'Scale ready') : 'No scale'}</p>
+        {watch.on && <p className="status" data-on>Camera on</p>}
+        <button className="quiet" onClick={() => api('logout', {}).then(onOut)}>Sign out {me.user!.name}</button>
+      </header>
       <Suspense fallback={null}>
-        {state ? (
-          <GelatoShell
-            active="/floor"
-            title="Floor Monitor"
-            subtitle="Counter camera recording and service scripts."
-          >
-            <div className="g-floor-scope">
-              <Floor enableRecording showHandovers={false} serviceScripts={<ServiceScripts />} />
-            </div>
-          </GelatoShell>
-        ) : (
-          <div className="gelato-app" style={{ gridTemplateColumns: '1fr', placeItems: 'center' }}>
-            <div className="g-card" style={{ padding: '28px 36px' }}>Opening the parlour…</div>
-          </div>
-        )}
+        {here === '/bills' ? <Bills owner={owner} /> : here === '/today' ? <Today go={go} /> : here === '/flavours' ? <Flavours menu={menu} /> : here === '/routine' ? <Routine /> : here === '/camera' ? <Camera /> : here === '/settings' ? <Setup /> : <Sell sale={state.sale} menu={menu} onScan={() => go('/scan')} />}
       </Suspense>
-    )
-  }
-
-  if (!state) {
-    return (
-      <div className="gelato-app" style={{ gridTemplateColumns: '1fr', placeItems: 'center' }}>
-        <div className="g-card" style={{ padding: '28px 36px' }}>Opening the parlour…</div>
-      </div>
-    )
-  }
-
-  const page =
-    path === '/owner/finance' && owner ? <AnalysisFinance /> :
-    path === '/owner/stock' && owner ? <StockFlavours /> :
-    path === '/owner/bills' && owner ? <OwnerBillHistory /> :
-    path === '/owner/activity' && owner ? <StaffActivity /> :
-    (path === '/owner' || path === '/counter') && owner ? <OwnerOverview /> :
-    path === '/service' ? <ServiceRoutines /> :
-    path === '/flavours' ? <TodaysFlavours /> :
-    path === '/bills' ? <BillHistory /> :
-    path === '/analysis' ? <Analysis /> :
-    <Scoops />
-
-  return <Suspense fallback={null}>{page}</Suspense>
+    </div>
+  )
 }
 
-class ErrorBoundary extends Component<{ children: ReactNode }, { err: Error | null }> {
-  state: { err: Error | null } = { err: null }
-  static getDerivedStateFromError(err: Error) { return { err } }
-  render() {
-    if (!this.state.err) return this.props.children
-    return (
-      <main className="page">
-        <section className="card empty">
-          <b>Something went wrong on this screen</b>
-          <span>{this.state.err.message}</span>
-          <button className="btn primary sm" style={{ marginTop: 10, justifySelf: 'center' }} onClick={() => location.reload()}>Reload screen</button>
-        </section>
-      </main>
-    )
-  }
+class Safe extends Component<{ children: ReactNode }, { bad: boolean }> {
+  state = { bad: false }
+  static getDerivedStateFromError() { return { bad: true } }
+  render() { return this.state.bad ? <div className="blank"><p>This screen stopped working. Bills are safe.</p><button className="main" onClick={() => location.reload()}>Open it again</button></div> : this.props.children }
 }
 
-// Head office is a separate site with its own sign-in, so it must not start the shop's live connection.
-const root = createRoot(document.getElementById('root')!)
-if (location.pathname.startsWith('/hq')) root.render(<ErrorBoundary><Suspense fallback={null}><Hq /></Suspense></ErrorBoundary>)
-else root.render(<ErrorBoundary><LiveProvider><VoiceProvider><App /></VoiceProvider></LiveProvider></ErrorBoundary>)
+createRoot(document.getElementById('root')!).render(<Safe><Suspense fallback={null}>{location.pathname === '/customer' ? <Customer /> : <Counter />}</Suspense></Safe>)

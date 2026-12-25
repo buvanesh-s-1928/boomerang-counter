@@ -1,10 +1,14 @@
 .venv/
 node_modules/
 web/dist/
+web/public/mediapipe/
+web/public/clip/
 data/
-data-hq/
-assets/
+models/
+bin/
+scale/weight_config.json
+scale/camera_*.jpg
 __pycache__/
 .pytest_cache/
-web/public/mediapipe/
+*.egg-info/
 .claude/
