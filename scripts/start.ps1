@@ -23,4 +23,4 @@ Write-Host "Staff:    http://localhost:$port"
 Write-Host "Customer: http://localhost:$port/customer"
 Write-Host 'Press Ctrl+C to stop.'
 if (-not $NoBrowser) { Start-Job { Start-Sleep 3; Start-Process "http://localhost:$using:port" } | Out-Null }
-try { & $py -m boomerang } finally { if ($link -and -not $link.HasExited) { Stop-Process -Id $link.Id -Confirm:$false } }
+try { & $py -m boomerang } finally { if ($link -and -not $link.HasExited) { taskkill /PID $link.Id /T /F | Out-Null } }
