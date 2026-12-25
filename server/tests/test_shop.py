@@ -93,6 +93,42 @@ def test_same_tub_is_never_counted_twice(shop):
     assert shop.post("/api/sale/tubs").json()["total"] == 280 + 210
 
 
+def test_separate_cups_make_one_order_and_one_bill(shop):
+    for grams, flavours in ((200, ["mango"]), (150, ["rose", "mint"]), (100, ["dark"])):
+        shop.scale(0)
+        shop.pick(*flavours)
+        shop.scale(grams)
+        assert shop.post("/api/sale/tubs").status_code == 200
+    assert shop.ask("cash").json()["total"] == 280 + 210 + 140
+    b = shop.paid().json()["bill"]
+    assert b["total"] == 630
+    page = shop.get(f"/api/bills/{b['id']}/receipt").text
+    assert all(x in page for x in ("Cup 1", "Cup 2", "Cup 3", "200 g", "150 g", "100 g"))
+
+
+def test_a_weighed_cup_can_have_its_flavours_corrected(shop):
+    shop.scale(200)
+    shop.pick("mango")
+    shop.post("/api/sale/tubs")
+    shop.patch("/api/menu/rose", json={"name": "Rose Gulkand", "color": "#F8B4C6", "per100g": 200, "sold_out": False, "hidden": False})
+    line = shop.put("/api/sale/tubs/0", json={"flavours": ["rose"]}).json()["lines"][0]
+    assert (line["flavours"], line["grams"], line["price"]) == (["rose"], 200, 400)
+    assert shop.put("/api/sale/tubs/0", json={"flavours": []}).status_code in (409, 422)
+    assert shop.put("/api/sale/tubs/4", json={"flavours": ["rose"]}).status_code == 409
+
+
+def test_a_weighed_cup_without_flavours_is_never_given_away(shop):
+    shop.scale(200)
+    shop.pick("mango")
+    shop.post("/api/sale/tubs")
+    shop.scale(0)
+    shop.scale(150)
+    r = shop.ask("cash")
+    assert r.status_code == 409 and "cup 2" in r.json()["detail"]
+    shop.scale(0)
+    assert shop.ask("cash").status_code == 200
+
+
 def test_typed_weight_works_without_a_scale_and_says_so(shop):
     shop.pick("mango")
     shop.put("/api/sale/weight", json={"grams": 250})
@@ -204,7 +240,7 @@ def test_staff_cannot_do_the_owners_work(shop):
     assert shop.get("/api/bills").status_code == 401
     assert shop.post("/api/login", json={"staff_id": sid, "pin": "9999"}).status_code == 401
     assert shop.post("/api/login", json={"staff_id": sid, "pin": "1111"}).status_code == 200
-    for m, p in (("GET", "/api/day"), ("GET", "/api/settings"), ("GET", "/api/moments"), ("GET", "/api/export.csv?month=2025-12"), ("POST", "/api/bills/1/void")):
+    for m, p in (("GET", "/api/day"), ("GET", "/api/settings"), ("GET", "/api/moments"), ("GET", "/api/team"), ("GET", "/api/export.csv?month=2025-12"), ("POST", "/api/bills/1/void")):
         assert shop.request(m, p, json={"reason": "test"}).status_code == 403
     assert shop.patch("/api/menu/mango", json={"per100g": 1}).status_code == 403
     assert shop.patch("/api/menu/mango", json={"sold_out": True}).status_code == 200
@@ -332,14 +368,17 @@ def test_stock_goes_down_with_every_tub(shop):
     assert shop.put("/api/stock/nothing", json={"grams": 5}).status_code == 404
 
 
-def test_routine_is_kept_per_day_with_the_name(shop):
-    r = shop.post("/api/routine", json={"item": "clean", "done": True}).json()
-    assert [i for i in r["lists"]["opening"] if i["done"]][0]["done"]["staff"] == "Owner"
-    assert shop.post("/api/routine", json={"item": "nonsense", "done": True}).status_code == 409
-    shop.clock.t += 86400
-    assert shop.post("/api/login", json={"staff_id": 1, "pin": "4321"}).status_code == 200      # a new day, a new sign-in
-    assert not any(i["done"] for i in shop.get("/api/routine").json()["lists"]["opening"])
-    assert shop.post("/api/temps", json={"celsius": -18.5}).json()["temps"][0]["celsius"] == -18.5
+def test_team_minutes_add_up_per_person(shop):
+    for _ in range(3):
+        assert shop.post("/api/watched", json={"here": 20, "phone": 5, "away": 5}).status_code == 200
+        shop.clock.t += 30
+    sell(shop, 200, "mango")
+    t = shop.get("/api/team").json()
+    assert sum(s["here"] for s in t["slots"]) == 60 and sum(s["phone"] for s in t["slots"]) == 15
+    me = t["people"][0]
+    assert (me["name"], me["here"], me["away"], me["bills"]) == ("Owner", 60, 15, 1)
+    assert shop.post("/api/watched", json={"here": 9999, "phone": 0, "away": 0}).status_code == 422
+    assert shop.get("/api/team?day=2020-01-01").json()["slots"] == []
 
 
 def test_sample_month_never_touches_real_books(shop):

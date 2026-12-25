@@ -60,9 +60,10 @@ def email(b: dict, shop: dict, base: str, menu) -> tuple[str, str, str]:
     """Subject, plain text and HTML."""
     v, e = view(b, shop, menu), lambda t: html.escape(str(t))
     note = v["demo"] or v["paid"]
-    text = "\n".join([shop["name"], f"Bill {v['bill_no']}, {v['when']}", "", *(f"{', '.join(i['names'])}, {i['grams']} g: Rs {i['price']}" for i in v["items"]), "", f"Total Rs {v['total']}", note, "", shop["footer"]])
-    rows = "".join(f"""<tr><td style="padding:14px 0;border-top:1px solid #E3EAF0"><span style="display:inline-block;width:12px;height:12px;border-radius:6px;background:{e(i['colors'][0])};margin-right:10px"></span>{e(', '.join(i['names']))}
-<div style="color:#6F6078;font-size:14px;padding-left:22px">{i['grams']} g at ₹{i['rate']} for 100 g</div></td><td align="right" valign="top" style="padding:14px 0;border-top:1px solid #E3EAF0">₹{i['price']}</td></tr>""" for i in v["items"])
+    cup = lambda n: f"Cup {n}: " if len(v["items"]) > 1 else ""
+    text = "\n".join([shop["name"], f"Bill {v['bill_no']}, {v['when']}", "", *(f"{cup(n)}{', '.join(i['names'])}, {i['grams']} g: Rs {i['price']}" for n, i in enumerate(v["items"], 1)), "", f"Total Rs {v['total']}", note, "", shop["footer"]])
+    rows = "".join(f"""<tr><td style="padding:14px 0;border-top:1px solid #E3EAF0"><span style="display:inline-block;width:12px;height:12px;border-radius:6px;background:{e(i['colors'][0])};margin-right:10px"></span>{cup(n)}{e(', '.join(i['names']))}
+<div style="color:#6F6078;font-size:14px;padding-left:22px">{i['grams']} g at ₹{i['rate']} for 100 g</div></td><td align="right" valign="top" style="padding:14px 0;border-top:1px solid #E3EAF0">₹{i['price']}</td></tr>""" for n, i in enumerate(v["items"], 1))
     tax = f"""<p style="color:#6F6078;font-size:14px;margin:16px 0 0">Taxable value ₹{v['tax']['base']}, CGST {v['tax']['half']}% ₹{v['tax']['cgst']}, SGST {v['tax']['half']}% ₹{v['tax']['sgst']}</p>""" if v["tax"] else ""
     ids = ", ".join(x for x in (shop["address"], shop["gstin"] and f"GSTIN {shop['gstin']}", shop["fssai"] and f"FSSAI {shop['fssai']}") if x)
     band = "".join(f'<td height="14" style="background:{e(c)};font-size:0;line-height:0">&nbsp;</td>' for i in v["items"] for c in i["colors"])

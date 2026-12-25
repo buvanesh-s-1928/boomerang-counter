@@ -90,13 +90,11 @@ class Fill(BaseModel):
     grams: int = Field(ge=0, le=50_000)
 
 
-class Check(BaseModel):
-    item: str
-    done: bool
-
-
-class Temp(BaseModel):
-    celsius: float = Field(ge=-60, le=40)
+class Watched(BaseModel):
+    """Seconds since the last report. The camera reports twice a minute."""
+    here: float = Field(ge=0, le=120)
+    phone: float = Field(ge=0, le=120)
+    away: float = Field(ge=0, le=120)
 
 
 class Colours(BaseModel):
@@ -325,6 +323,10 @@ def create_app(data_dir=None, clock=time.time, background=True, send_mail=None) 
     async def add_tub(_=Depends(staff)):
         return did(sale.add_tub)
 
+    @app.put("/api/sale/tubs/{n}")
+    async def change_tub(n: int, b: Pick, _=Depends(staff)):
+        return did(sale.change, n, b.flavours)
+
     @app.delete("/api/sale/tubs/{n}")
     async def remove_tub(n: int, _=Depends(staff)):
         return did(sale.remove, n)
@@ -372,7 +374,7 @@ def create_app(data_dir=None, clock=time.time, background=True, send_mail=None) 
     @app.get("/api/bills")
     async def bills(day: str | None = None, _=Depends(staff)):
         a, z, d = day_of(day)
-        rows = db.q("""SELECT b.id, b.ts, b.bill_no, b.items, b.grams, b.total, b.payment, b.status, s.name staff,
+        rows = db.q("""SELECT b.id, b.ts, b.bill_no, b.items, b.grams, b.total, b.payment, b.status, b.tax_rate, b.subtotal_p, b.cgst_p, b.sgst_p, b.round_p, b.tendered, b.change_due, s.name staff,
                        (SELECT status FROM mail m WHERE m.bill_id=b.id ORDER BY m.id DESC LIMIT 1) mail
                        FROM bills b LEFT JOIN staff s ON s.id=b.staff_id WHERE b.ts>=? AND b.ts<? ORDER BY b.id DESC""", a, z)
         return {"day": d, "bills": [{**r, "items": json.loads(r["items"])} for r in rows]}
@@ -460,20 +462,6 @@ def create_app(data_dir=None, clock=time.time, background=True, send_mail=None) 
         changed(True)
         return {"ok": True}
 
-    @app.get("/api/routine")
-    async def routine(_=Depends(staff)):
-        return days.routine()
-
-    @app.post("/api/routine")
-    async def check(b: Check, u=Depends(staff)):
-        days.check(b.item, b.done, u["id"])
-        return days.routine()
-
-    @app.post("/api/temps", status_code=201)
-    async def temp(b: Temp, u=Depends(staff)):
-        db.ins("INSERT INTO temps VALUES(?,?,?)", clock(), b.celsius, u["id"])
-        return days.routine()
-
     @app.get("/api/month")
     async def month(_=Depends(owner)):
         return days.month()
@@ -536,7 +524,17 @@ def create_app(data_dir=None, clock=time.time, background=True, send_mail=None) 
         auth.deactivate(sid)
         return {"ok": True}
 
-    # --- the counter camera ---
+    # --- the team camera ---
+    @app.post("/api/watched")
+    async def watched(b: Watched, u=Depends(staff)):
+        days.watched(u["id"], b.here, b.phone, b.away)
+        return {"ok": True}
+
+    @app.get("/api/team")
+    async def team(day: str | None = None, _=Depends(owner)):
+        a, z, d = day_of(day)
+        return {"day": d, "from": a, **days.team(a, z), "moments": db.q("SELECT m.id, m.ts, m.kind, m.photo IS NOT NULL photo, s.name staff FROM moments m LEFT JOIN staff s ON s.id=m.staff_id WHERE m.ts>=? AND m.ts<? ORDER BY m.id DESC LIMIT 60", a, z)}
+
     @app.post("/api/moments", status_code=201)
     async def moment(b: Moment, u=Depends(staff)):
         last = db.one("SELECT MAX(ts) t FROM moments WHERE kind=?", b.kind)["t"] or -1e9

@@ -13,13 +13,13 @@ const send = (path, body) => fetch(link + path, { method: 'POST', headers: { 'Co
   .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(typeof d.detail === 'string' ? d.detail : 'Something went wrong. Try again.'), { status: r.status }); return d })
 
 function show(b) {
-  const seen = new Map(b.items.flatMap((i) => i.flavours).map((f) => [f.pan + f.color, f]))
-  const top = make('div', null, 'top'); const some = [...seen.values()].slice(0, 3); top.append(tubs(some)); document.body.prepend(top); document.documentElement.style.setProperty('--set', some.at(-1).color)
+  const many = b.items.length > 1, shown = many ? b.items.map((i) => i.flavours.at(-1)) : [...new Map(b.items.flatMap((i) => i.flavours).map((f) => [f.pan + f.color, f])).values()]
+  const top = make('div', null, 'top'); const some = shown.slice(0, 3); top.append(tubs(some)); document.body.prepend(top); document.documentElement.style.setProperty('--set', some.at(-1).color)
   document.querySelector('.mark').remove()
   const head = make('header', null, 'head in')
   head.append(make('div', `₹${b.total.toLocaleString('en-IN')}`, 'total'), make('p', b.cancelled ? 'This bill was cancelled.' : `Thank you for coming to ${b.shop.name}.`))
   const sheet = make('section', null, 'sheet in b'), list = make('ul')
-  for (const i of b.items) { const li = make('li'), s = make('span', i.names.join(', ')); s.append(make('small', `${i.grams} g at ₹${i.rate} for 100 g`)); li.append(s, make('b', `₹${i.price}`)); list.append(li) }
+  for (const [n, i] of b.items.entries()) { const li = make('li'), s = make('span', (many ? `Cup ${n + 1}: ` : '') + i.names.join(', ')); const dots = make('i', null, 'dots'); for (const c of i.colors) { const d = make('i'); d.style.background = c; dots.append(d) } li.append(dots); s.append(make('small', `${i.grams} g at ₹${i.rate} for 100 g`)); li.append(s, make('b', `₹${i.price}`)); list.append(li) }
   sheet.append(list)
   const sum = (k, v) => { const p = make('p', null, 'sum'); p.append(make('span', k), make('span', `₹${v}`)); sheet.append(p) }
   if (b.tax) { sum('Taxable value', b.tax.base); sum(`CGST ${b.tax.half}%`, b.tax.cgst); sum(`SGST ${b.tax.half}%`, b.tax.sgst) }
@@ -28,7 +28,7 @@ function show(b) {
   sheet.append(make('p', [`Bill ${b.bill_no}`, b.when, b.shop.address, b.shop.gstin && `GSTIN ${b.shop.gstin}`, b.shop.fssai && `FSSAI ${b.shop.fssai}`].filter(Boolean).join(', '), 'shop'))
   const parts = [head, sheet]
   if (b.mail) parts.push(mail())
-  const text = `${b.shop.name}\n${b.items.map((i) => `${i.names.join(', ')}, ${i.grams} g: ₹${i.price}`).join('\n')}\nTotal ₹${b.total}\n${b.demo || b.paid}\nBill ${b.bill_no}\n${location.href}`
+  const text = `${b.shop.name}\n${b.items.map((i, n) => `${many ? `Cup ${n + 1}: ` : ''}${i.names.join(', ')}, ${i.grams} g: ₹${i.price}`).join('\n')}\nTotal ₹${b.total}\n${b.demo || b.paid}\nBill ${b.bill_no}\n${location.href}`
   const wa = make('a', 'Send it on WhatsApp', 'share in c'); wa.href = `https://wa.me/?text=${encodeURIComponent(text)}`; wa.rel = 'noreferrer'
   parts.push(wa)
   document.getElementById('wait').replaceWith(...parts)

@@ -1,0 +1,20 @@
+/* Boomerang design system. Every size, colour and speed in the app comes from here. See DESIGN.md. */
+:root {
+  /* colour, by the job it does */
+  --canvas: #F2F4F8; --surface: #FFFFFF; --sunken: #EDEFF4; --line: #E1E4EC; --line-strong: #C6CAD6;
+  --ink: #2A1530; --ink-2: #5F5268; --ink-3: #746879;
+  --action: #2A1530; --action-hover: #45284E; --on-action: #FFFFFF;
+  --accent: #C2255C; --accent-soft: #FBE9F0;
+  --good: #1B7048; --good-soft: #E2F3EA; --warn: #855300; --warn-soft: #FDF0D5; --bad: #B3261E; --bad-soft: #FCE9E7;
+  /* type: one family, eight sizes */
+  --font: 'Anek Latin Variable', system-ui, sans-serif;
+  --t-12: 13px; --t-14: 15px; --t-16: 17px; --t-18: 19px; --t-22: 23px; --t-28: 30px; --t-40: 42px; --t-64: 68px;
+  /* space: steps of four */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  /* shape: things you press are round, things that hold are softly square */
+  --r-field: 14px; --r-tile: 20px; --r-panel: 24px; --r-press: 999px;
+  --lift-1: 0 1px 2px rgb(42 21 48 / .05), 0 4px 14px rgb(42 21 48 / .05); --lift-2: 0 24px 70px rgb(42 21 48 / .24);
+  /* motion */
+  --settle: cubic-bezier(.23, 1, .32, 1); --quick: 140ms; --calm: 320ms;
+  --rail: 92px; --hit: 48px;
+}

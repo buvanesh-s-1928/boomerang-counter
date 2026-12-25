@@ -45,7 +45,8 @@ def receipt_html(bill: dict, shop: dict) -> str:
     """80 mm thermal paper. The page prints itself."""
     e = lambda v: html.escape(str(v))
     when = datetime.fromtimestamp(bill["ts"]).strftime("%d %b %Y, %I:%M %p")
-    rows = "".join(f"<tr><td>{e(', '.join(i['names']))}<br><small>{i['grams']} g at ₹{i['rate']} for 100 g{' (weight typed in)' if i['source'] == 'typed' else ''}</small></td><td>{i['price']}</td></tr>" for i in bill["items"])
+    many = len(bill["items"]) > 1
+    rows = "".join(f"<tr><td>{f'Cup {n}: ' if many else ''}{e(', '.join(i['names']))}<br><small>{i['grams']} g at ₹{i['rate']} for 100 g{' (weight typed in)' if i['source'] == 'typed' else ''}</small></td><td>{i['price']}</td></tr>" for n, i in enumerate(bill["items"], 1))
     half = f"{bill['tax_rate'] / 2:g}%"
     if bill["tax_p"]:
         rows += (f"<tr><td>Taxable value</td><td>{money(bill['subtotal_p'])}</td></tr><tr><td>CGST {half}</td><td>{money(bill['cgst_p'])}</td></tr>"

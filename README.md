@@ -29,10 +29,9 @@ The first screen asks for your name and a PIN.
 | Sell | Flavours, weight, price, QR or cash |
 | Scan | Tells the flavour from a picture. Correct it once and it remembers |
 | Bills | Every bill by day, print, cancel, export a month |
-| Today | Today's sales, or 30 days with what sells, busy hours and tubs running out |
+| Sales | The day's sales, or 30 days with what sells, busy hours and tubs running out |
 | Flavours | Names, prices, sold out, and what is left in each tub |
-| Routine | Opening and closing lists, freezer temperature |
-| Camera | Notices a phone in hand or an empty counter |
+| Team | The laptop's webcam notes how long someone is at the counter, on the phone or away |
 | Settings | Shop, GST, prices, email, people, and a sample month for showing the reports |
 
 ## Phones that are not on your Wi-Fi
@@ -49,6 +48,18 @@ It joins two readers. CLIP ViT-B/32, OpenAI's ready-made model (MIT licence), kn
 
 It was measured on changed copies of the 28 menu pictures, not on real ice cream: 110 of 112 were right. **Real tubs will look different, so teach it first:** scan each tub, and correct it when it is wrong.
 
+## How the team camera works
+
+Press **Start this laptop's camera** on the Team page. Twice a second Google's ready-made EfficientDet-Lite2 (Apache 2.0) looks for people and phones, in the browser, away from the till's own work. It does not recognise faces: the time counts for whoever is signed in. Only minutes are kept, and a photo when a phone stays in hand for three seconds or the counter is empty.
+
+## The ice cream
+
+Every scoop and cup is modelled and lit in this project (`web/src/film`), so nothing here belongs to someone else. The still pictures in `web/public/scoops` and `web/public/tubs` are taken from the same models by `web/src/film/studio.ts`.
+
+## The design system
+
+Colours, type sizes, spacing, shapes and speeds live in `web/src/design/tokens.css`, and the shared parts in `parts.css` and `web/src/ui.tsx`. `DESIGN.md` says how to use them.
+
 ## On the Raspberry Pi
 
 `scripts\send-to-pi.ps1 user@address`, then on the Pi `bash scripts/setup-pi.sh`. The camera that reads the scale's display is set up in `scale/`.
@@ -56,7 +67,7 @@ It was measured on changed copies of the 28 menu pictures, not on real ice cream
 ## Before real use
 
 - Have your accountant confirm the GST rate.
-- Tell your team when the counter camera is on. Its photos are deleted after seven days.
+- Tell your team when the camera is on. Its photos are deleted after seven days.
 - Back up the `data/` folder. It holds every bill.
 
 ## Tests

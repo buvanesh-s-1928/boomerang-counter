@@ -8,7 +8,7 @@ from importlib.util import find_spec
 from pathlib import Path
 
 MODEL = os.getenv("BOOMERANG_VOICE_MODEL", "base.en")
-COMMANDS = [("clear", r"\b(clear|cancel|start over)\b"), ("next", r"\b(next|another) (tub|one)\b"), ("cash", r"\bcash\b"),
+COMMANDS = [("clear", r"\b(clear|cancel|start over)\b"), ("next", r"\b(next|another|new) (tub|cup|one)\b"), ("cash", r"\bcash\b"),
             ("qr", r"\b(q ?r|upi|u p i|scan|g ?pay|google pay|phone ?pe)\b")]
 
 

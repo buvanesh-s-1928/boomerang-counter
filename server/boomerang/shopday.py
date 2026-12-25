@@ -1,4 +1,4 @@
-"""Running the shop day by day: what is left in each tub, the daily routine, what a month of sales says, and a sample month to show it with."""
+"""Running the shop day by day: what is left in each tub, who was at the counter, what a month of sales says, and a sample month to show it with."""
 import json
 import random
 import secrets
@@ -10,13 +10,7 @@ from .db import Db
 from .menu import Menu
 
 FULL_G = 4000
-ROUTINE = {
-    "opening": [("fridge", "Freezers at −18 °C or colder"), ("clean", "Counter, scoops and scale wiped down"), ("dip", "Fresh water in the scoop well"),
-                ("scale", "Scale reads zero when empty"), ("cups", "Tubs, spoons and napkins filled up"), ("labels", "Flavour and allergen labels in place")],
-    "closing": [("lids", "Lids on every tub"), ("wash", "Scoops and trays washed and dried"), ("floor", "Floor mopped and bins emptied"),
-                ("cash", "Cash counted against the day’s bills"), ("doors", "Freezer doors shut tight"), ("lights", "Lights off and door locked")],
-}
-ITEMS = {i for part in ROUTINE.values() for i, _ in part}
+SLOT_S = 300
 WEEKDAYS = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"]
 
 
@@ -41,21 +35,25 @@ class ShopDay:
             for f in l["flavours"]:
                 self.db.ins("UPDATE stock SET left_g=MAX(0, left_g-?) WHERE flavour=?", round(l["grams"] / len(l["flavours"])), f)
 
-    # --- routine ---
-    def today(self) -> str:
-        return f"{datetime.fromtimestamp(self.clock()):%Y-%m-%d}"
+    # --- the team ---
+    def watched(self, staff_id: int, here: float, phone: float, away: float):
+        """What the team camera saw since its last report, in seconds, added to the five minutes it happened in."""
+        self.db.ins("""INSERT INTO watched(slot,staff_id,here,phone,away) VALUES(?,?,?,?,?)
+                       ON CONFLICT(slot,staff_id) DO UPDATE SET here=here+excluded.here, phone=phone+excluded.phone, away=away+excluded.away""",
+                    int(self.clock() // SLOT_S), staff_id, here, phone, away)
 
-    def routine(self) -> dict:
-        done = {r["item"]: r for r in self.db.q("SELECT c.item, c.ts, s.name staff FROM checks c LEFT JOIN staff s ON s.id=c.staff_id WHERE c.day=?", self.today())}
-        return {"lists": {k: [{"id": i, "text": t, "done": done.get(i)} for i, t in v] for k, v in ROUTINE.items()},
-                "temps": self.db.q("SELECT t.ts, t.celsius, s.name staff FROM temps t LEFT JOIN staff s ON s.id=t.staff_id ORDER BY t.ts DESC LIMIT 14")}
-
-    def check(self, item: str, done: bool, staff_id: int):
-        if item not in ITEMS:
-            raise ValueError("That is not on the list")
-        self.db.ins("DELETE FROM checks WHERE day=? AND item=?", self.today(), item)
-        if done:
-            self.db.ins("INSERT INTO checks(day,item,ts,staff_id) VALUES(?,?,?,?)", self.today(), item, self.clock(), staff_id)
+    def team(self, a: float, z: float) -> dict:
+        """One day: the counter in five-minute pieces, and each person who was signed in."""
+        rows = self.db.q("SELECT * FROM watched WHERE slot>=? AND slot<? ORDER BY slot", int(a // SLOT_S), int(z // SLOT_S))
+        slots, people = {}, {}
+        for r in rows:
+            for box in (slots.setdefault(r["slot"], {"ts": r["slot"] * SLOT_S, "here": 0, "phone": 0, "away": 0}), people.setdefault(r["staff_id"], {"here": 0, "phone": 0, "away": 0})):
+                for k in ("here", "phone", "away"):
+                    box[k] += r[k]
+        for b in self.db.q("SELECT staff_id, COUNT(*) bills, SUM(total) total FROM bills WHERE status='paid' AND sample=0 AND ts>=? AND ts<? AND staff_id IS NOT NULL GROUP BY staff_id", a, z):
+            people.setdefault(b["staff_id"], {"here": 0, "phone": 0, "away": 0}).update(bills=b["bills"], total=b["total"])
+        names = {r["id"]: r["name"] for r in self.db.q("SELECT id, name FROM staff")}
+        return {"slots": list(slots.values()), "people": [{"id": i, "name": names.get(i, "Someone"), "bills": 0, "total": 0, **p} for i, p in people.items()]}
 
     # --- a month of sales ---
     def month(self, days=30) -> dict:
@@ -92,7 +90,7 @@ class ShopDay:
             says.append({"flavour": None, "text": f"{(top - 1) % 12 + 1} {'am' if top < 12 else 'pm'} to {top % 12 + 1} {'am' if top + 1 < 12 else 'pm'} is your busiest hour, with {round(hours[top] / max(1, sum(hours)) * 100)}% of all sales."})
             if pairs and max(pairs.values()) >= 5:
                 a, b = max(pairs, key=pairs.get)
-                says.append({"flavour": a, "text": f"{name(a)} and {name(b)} go into the same tub most often, {pairs[(a, b)]} times. Put them side by side."})
+                says.append({"flavour": a, "text": f"{name(a)} and {name(b)} go into the same cup most often, {pairs[(a, b)]} times. Put them side by side."})
             slow = min((f for f in (x["id"] for x in self.menu.all) if self.menu.sellable(f)), key=lambda f: sold.get(f, 0), default=None)
             if slow:
                 says.append({"flavour": slow, "text": f"{name(slow)} sells least, {weigh(sold.get(slow, 0))} in {days} days. Try a new one in its place."})

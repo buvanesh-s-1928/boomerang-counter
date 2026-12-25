@@ -10,6 +10,9 @@ gsap.config({ nullTargetWarn: false })
 /** The film set. It is see-through, so big type can stand behind the ice cream and glass can slide in front. */
 export type Ref = { id: string; color: string }
 type Scoop = THREE.Group & { userData: { id: string } }
+type Cup = { g: THREE.Group; seats: (Scoop | null)[] }
+/** How far apart cups stand, and how many are shown at once. */
+const MOST = 6, gap = (n: number) => (n < 3 ? 2.6 : 1.8)
 
 const clay = new Map<string, Promise<THREE.BufferGeometry>>()
 function shape(seed: number, detail: number) {
@@ -41,12 +44,12 @@ export class Stage {
   private scene = new THREE.Scene()
   private cam = new THREE.PerspectiveCamera(24, 1, .1, 60)
   private hero = new THREE.Group()
-  private bowl = new THREE.Group()
+  private cup = tub()
+  private cups: Cup[] = []
   private wing: THREE.Object3D
   private key = new THREE.DirectionalLight('#fff6ea', 1.75)
   private floor: THREE.Mesh<THREE.PlaneGeometry, THREE.ShadowMaterial>
-  private shot = { x: 0, y: 1.1, z: 8.4, look: .15, side: 0 }
-  private seats: (Scoop | null)[] = []
+  private shot = { x: 0, y: 1.1, z: 8.4, look: .15, side: 0, wide: 0, room: 1 }
   private now: Scoop | null = null
   private wanted = ''
   private raf = 0
@@ -58,6 +61,8 @@ export class Stage {
   private ro: ResizeObserver
   private dust: Dust | null = null
   readonly ready: Promise<void>
+  /** Told on every frame where the foot of each cup is on the page. */
+  placed: ((at: { x: number; y: number }[]) => void) | null = null
 
   constructor(private canvas: HTMLCanvasElement, private lite = false) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
@@ -67,8 +72,8 @@ export class Stage {
     key.shadow.mapSize.set(lite ? 1024 : 1536, lite ? 1024 : 1536); key.shadow.radius = 16; key.shadow.blurSamples = lite ? 8 : 12; key.shadow.normalBias = .02
     Object.assign(key.shadow.camera, { left: -3.6, right: 3.6, top: 4, bottom: -2.6, near: .5, far: 14 })
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: .26, color: '#2a0f20' })); this.floor.rotation.x = -Math.PI / 2; this.floor.position.y = -.77; this.floor.receiveShadow = true
-    this.bowl.position.y = -.77; this.bowl.visible = false; this.bowl.add(tub()); this.wing = boomerang(); this.wing.visible = false
-    this.scene.add(key, this.floor, this.hero, this.bowl, this.wing)
+    this.wing = boomerang(); this.wing.visible = false
+    this.scene.add(key, this.floor, this.hero, this.wing)
     this.ready = Promise.all([shape(1, this.fine), shape(2, this.rough)]).then(() => {})
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(canvas); this.size()
     // if the graphics card drops the picture, light it again once it is back
@@ -82,7 +87,7 @@ export class Stage {
 
   private size() {
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1
-    this.r.setPixelRatio(this.lite ? this.sharp : Math.min(devicePixelRatio, 2, 2560 / w) * this.sharp); this.r.setSize(w, h, false); this.cam.aspect = w / h
+    this.r.setPixelRatio(this.lite ? Math.min(devicePixelRatio * 1.25, 2) * Math.max(.8, this.sharp) : Math.min(devicePixelRatio, 2, 2560 / w) * this.sharp); this.r.setSize(w, h, false); this.cam.aspect = w / h
   }
   /** Keeps it smooth on a weak graphics card: fewer shadow updates first, then a slightly softer picture. */
   private pace(dt: number) {
@@ -97,13 +102,15 @@ export class Stage {
     const s = this.shot, still = calm()
     if (!still) this.t += dt
     this.dust?.turn(dt)
-    if (!still) { this.hero.rotation.y = this.bowl.rotation.y = -.6 + Math.sin(this.t * .3) * .2 }
-    const tall = Math.max(1, 1.25 / this.cam.aspect)                    // on a narrow screen, step back
+    if (!still) { this.hero.rotation.y = -.6 + Math.sin(this.t * .3) * .2; this.cups.forEach((c, i) => { c.g.rotation.y = -.6 + Math.sin(this.t * .3 + i * .5) * .2 }) }
+    // step back on a narrow screen, or as far as a row of cups needs
+    const far = s.wide ? Math.max(s.z, s.wide / (2 * Math.tan(12 * Math.PI / 180) * this.cam.aspect * s.room) + 1) : s.z * Math.max(1, 1.25 / this.cam.aspect)
     const sway = this.dust && s.z > 8.9 ? 0 : 1                       // hold still while the picture has to line up with the page
-    this.cam.position.set(s.x + Math.sin(this.t * .21) * .22 * sway, s.y + Math.sin(this.t * .17) * .08 * sway, s.z * tall)
+    this.cam.position.set(s.x + Math.sin(this.t * .21) * .22 * sway, s.y * (s.wide ? far / s.z : 1) + Math.sin(this.t * .17) * .08 * sway, far)
     this.cam.lookAt(0, s.look, 0)
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.cam.setViewOffset(w, h, -s.side * w, 0, w, h)   // slides the subject aside without turning the lens
     this.cam.updateProjectionMatrix(); this.r.render(this.scene, this.cam)
+    if (this.placed && this.cups.length) this.placed(this.cups.map((c) => { const v = new THREE.Vector3(c.g.position.x, c.g.position.y + .02, c.g.position.z + .84).project(this.cam); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h } }))
   }
 
   private async make(f: Ref, fine: boolean, seed: number): Promise<Scoop> {
@@ -124,13 +131,13 @@ export class Stage {
 
   /** A full tub of one flavour. The last one leaves on the left as it arrives from the right. */
   async solo(f: Ref, o: { side?: number; z?: number; y?: number; look?: number } = {}) {
-    const key = 'solo' + f.id; this.shoot({ x: 0, y: o.y ?? 2.5, z: o.z ?? 9.4, look: o.look ?? .5, side: o.side ?? 0 })
+    const key = 'solo' + f.id; this.shoot({ x: 0, y: o.y ?? 2.5, z: o.z ?? 9.4, look: o.look ?? .5, side: o.side ?? 0, wide: 0 })
     if (this.wanted === key) return
     this.wanted = key
     const s = await this.served(f, true)
     if (this.wanted !== key || this.off) return this.drop(s)
     const old = this.now, quick = calm(); this.now = s; this.hero.add(s); this.hero.visible = true
-    this.clearTub()
+    this.clearCups()
     if (old) gsap.to(old.position, { x: -8, duration: quick ? 0 : .9, ease: 'power3.in', onComplete: () => this.drop(old) })
     if (!quick) gsap.timeline({ delay: old ? .45 : 0 }).fromTo(s.position, { x: 8 }, { x: 0, duration: 1.4, ease: 'expo.out' }).fromTo(s.rotation, { y: 2.4 }, { y: 0, duration: 1.7, ease: 'expo.out' }, 0)
   }
@@ -141,35 +148,35 @@ export class Stage {
     gsap.timeline({ delay }).to(s.scale, { x: k, y: k, z: k, duration: .75, ease: 'expo.out' }).to(s.position, { y, duration: .6, ease: 'power3.inOut' }, .05)
   }
 
-  private clearTub() {
-    if (!this.bowl.visible) return
-    this.seats.forEach((s) => s && this.drop(s)); this.seats = []; this.bowl.visible = false
-  }
-  /** The tub, holding as many scoops as the weight calls for, in the flavours chosen. */
-  async tub(flavours: Ref[], count: number, o: { side?: number; z?: number; y?: number; look?: number } = {}) {
-    this.wanted = 'tub'; this.shoot({ x: 0, y: o.y ?? 3, z: o.z ?? 9, look: o.look ?? .5, side: o.side ?? 0 })
-    if (this.now) { const old = this.now; this.now = null; gsap.to(old.position, { x: -8, duration: calm() ? 0 : .7, ease: 'power3.in', onComplete: () => this.drop(old) }) }
-    if (!this.bowl.visible) {
-      this.bowl.visible = true
-      if (!calm()) gsap.fromTo(this.bowl.position, { x: 8 }, { x: 0, duration: 1.1, ease: 'power4.out', delay: .25 })
-    }
-    const want = Array.from({ length: flavours.length ? count : 0 }, (_, i) => flavours[i % flavours.length])
+  private clearCups() { this.cups.forEach((c) => { c.seats.forEach((s) => s && this.drop(s)); c.g.removeFromParent() }); this.cups = [] }
+  /** The order as it stands: a cup for every cup, each holding as many scoops as its weight calls for, in its own flavours. */
+  async order(want: { flavours: Ref[]; count: number }[], o: { side?: number; z?: number; y?: number; look?: number; room?: number } = {}) {
+    const n = Math.min(MOST, want.length), list = want.slice(-n), quick = calm()
+    this.wanted = 'order'; this.shoot({ x: 0, y: o.y ?? 3, z: o.z ?? 9, look: o.look ?? .5, side: o.side ?? 0, wide: 3 + (n - 1) * gap(n), room: o.room ?? .95 })
+    if (this.now) { const old = this.now; this.now = null; gsap.to(old.position, { x: -8, duration: quick ? 0 : .7, ease: 'power3.in', onComplete: () => this.drop(old) }) }
+    while (this.cups.length > n) { const c = this.cups.pop()!; gsap.killTweensOf(c.g.position); gsap.to(c.g.position, { x: 9, duration: quick ? 0 : .6, ease: 'power3.in', onComplete: () => { c.seats.forEach((s) => s && this.drop(s)); c.g.removeFromParent() } }) }
+    while (this.cups.length < n) { const g = new THREE.Group(); g.add(this.cup.clone()); g.position.set(9, -.77, 0); g.rotation.y = -.6; this.scene.add(g); this.cups.push({ g, seats: [] }) }
+    // side by side, every second one a step back, so each is seen
+    this.cups.forEach((c, i) => gsap.to(c.g.position, { x: (i - (n - 1) / 2) * gap(n), z: n > 2 ? (i % 2 ? -1.5 : .7) : 0, duration: quick ? 0 : 1.1, ease: 'power4.out', overwrite: true }))
+    const sc = this.key.shadow.camera, reach = 3.6 + (n - 1) * gap(n) / 2; if (sc.right !== reach) { sc.left = -reach; sc.right = reach; sc.updateProjectionMatrix() }
     let wait = 0
-    for (let i = 0; i < SEATS.length; i++) {
-      const f = want[i], had = this.seats[i]
-      if (had && had.userData.id === f?.id) continue
-      if (had) { this.seats[i] = null; gsap.to(had.scale, { x: 0, y: 0, z: 0, duration: calm() ? 0 : .22, ease: 'power2.in', onComplete: () => this.drop(had) }) }
-      if (!f) continue
-      const s = await this.make(f, false, i * 7 + 5)
-      if (this.wanted !== 'tub' || this.off || this.seats[i]) { this.drop(s); continue }
-      const y = SEATS[i][1]
-      this.seats[i] = s; seat(s, i); this.bowl.add(s); this.land(s, y, .53, wait); wait += .16
-    }
+    await Promise.all(list.map(async (one, k) => {
+      const c = this.cups[k]
+      for (let i = 0; i < SEATS.length; i++) {
+        const f = one.flavours.length && i < one.count ? one.flavours[i % one.flavours.length] : undefined, had = c.seats[i]
+        if (had && had.userData.id === f?.id) continue
+        if (had) { c.seats[i] = null; gsap.to(had.scale, { x: 0, y: 0, z: 0, duration: quick ? 0 : .22, ease: 'power2.in', onComplete: () => this.drop(had) }) }
+        if (!f) continue
+        const s = await this.make(f, false, i * 7 + 5)
+        if (this.wanted !== 'order' || this.off || c.seats[i] || !this.cups.includes(c)) { this.drop(s); continue }
+        c.seats[i] = s; seat(s, i); c.g.add(s); this.land(s, SEATS[i][1], .53, wait); wait += .12
+      }
+    }))
   }
 
   /** Turns a picture into dust, standing exactly where the round picture on the page is. `size` is that circle's share of the screen's height. */
   picture(px: Uint8ClampedArray, side: number, r: Reading, size: number) {
-    this.empty(); this.wanted = 'dust'; gsap.killTweensOf(this.shot); Object.assign(this.shot, { x: 0, y: 0, z: 9, look: 0, side: 0 })
+    this.empty(); this.wanted = 'dust'; gsap.killTweensOf(this.shot); Object.assign(this.shot, { x: 0, y: 0, z: 9, look: 0, side: 0, wide: 0 })
     const tall = Math.max(1, 1.25 / this.cam.aspect), high = 2 * 9 * tall * Math.tan(12 * Math.PI / 180)
     this.dust = new Dust(px, side, r, size * high / 2, this.canvas.clientHeight * this.r.getPixelRatio() / high, high * this.cam.aspect)
     this.scene.add(this.dust.points)
@@ -183,7 +190,7 @@ export class Stage {
     if (!d || this.dust !== d || this.off) return this.drop(s)
     this.wanted = 'solo' + f.id; this.now = s; this.hero.add(s); this.hero.visible = true; s.visible = false; this.floor.visible = false
     d.gather(cloud(s), this.hero.rotation.y)
-    this.shoot({ x: 0, y: 2.5, z: 9.2, look: .5, side: 0 }, 1.6)
+    this.shoot({ x: 0, y: 2.5, z: 9.2, look: .5, side: 0, wide: 0 }, 1.6)
     const quick = calm()
     await new Promise<void>((ok) => { gsap.timeline({ onComplete: ok }).to(d.at, { c: 1, duration: quick ? 0 : 1.5, ease: 'power2.inOut' }).add(() => { s.visible = this.floor.visible = true })
       .fromTo(s.scale, { x: .93, y: .93, z: .93 }, { x: 1, y: 1, z: 1, duration: quick ? 0 : .8, ease: 'elastic.out(1, .5)' }).to(d.at, { fade: 0, duration: quick ? 0 : .55, ease: 'power1.in' }, '<') })
@@ -191,7 +198,7 @@ export class Stage {
   }
   /** Clears the set. */
   empty() {
-    this.wanted = ''; this.floor.visible = true; this.clearTub()
+    this.wanted = ''; this.floor.visible = true; this.clearCups()
     if (this.dust) { this.dust.points.removeFromParent(); this.dust.dispose(); this.dust = null }
     if (this.now) { this.drop(this.now); this.now = null }
   }
@@ -210,7 +217,7 @@ export class Stage {
   snap() { this.r.render(this.scene, this.cam); return this.canvas.toDataURL('image/png') }
   dispose() {
     this.off = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); gsap.killTweensOf(this.shot)
-    this.dust?.dispose(); this.seats.forEach((s) => s && this.drop(s)); if (this.now) this.drop(this.now); this.scene.environment?.dispose(); this.key.shadow.dispose(); this.r.dispose()
+    this.dust?.dispose(); this.clearCups(); if (this.now) this.drop(this.now); this.scene.environment?.dispose(); this.key.shadow.dispose(); this.r.dispose()
   }
 }
 

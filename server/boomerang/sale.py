@@ -68,8 +68,8 @@ class Sale:
     def _line(self) -> dict:
         t = self.tub()
         if t["need"]:
-            raise ValueError({"take_off": "Take the last tub off the scale first", "scale": "The scale is not connected. Type the weight instead.",
-                              "unreadable": "The scale can't be read. Type the weight instead.", "weight": "Put the tub on the scale",
+            raise ValueError({"take_off": "Take the last cup off the scale first", "scale": "The scale is not connected. Type the weight instead.",
+                              "unreadable": "The scale can't be read. Type the weight instead.", "weight": "Put the cup on the scale",
                               "too_heavy": "That is more than the shop's largest weight", "flavour": "Pick a flavour first",
                               "settling": "Wait for the weight to settle"}[t["need"]])
         gone = [f for f in t["flavours"] if not self.menu.sellable(f)]
@@ -89,7 +89,7 @@ class Sale:
         self._open()
         ids = list(dict.fromkeys(ids))
         if len(ids) > MAX_MIX:
-            raise ValueError(f"A tub holds up to {MAX_MIX} flavours")
+            raise ValueError(f"A cup holds up to {MAX_MIX} flavours")
         bad = [i for i in ids if not self.menu.sellable(i)]
         if bad:
             raise ValueError("That flavour is not on sale")
@@ -108,8 +108,22 @@ class Sale:
     def remove(self, n: int):
         self._open()
         if not 0 <= n < len(self.lines):
-            raise ValueError("That tub is not on the bill")
+            raise ValueError("That cup is not in this order")
         self.lines.pop(n)
+
+    def change(self, n: int, ids: list[str]):
+        """Corrects the flavours of a cup that is already weighed. Its weight stays, its price is worked out again."""
+        self._open()
+        if not 0 <= n < len(self.lines):
+            raise ValueError("That cup is not in this order")
+        ids = list(dict.fromkeys(ids))
+        if not 1 <= len(ids) <= MAX_MIX:
+            raise ValueError(f"A cup needs one to {MAX_MIX} flavours")
+        if any(not self.menu.sellable(i) for i in ids if i not in self.lines[n]["flavours"]):
+            raise ValueError("That flavour is not on sale")
+        base, grams, names = self.settings.value["weight"]["per100g"], self.lines[n]["grams"], [self.menu.by_id[i]["name"] for i in ids]
+        rate = max(self.menu.by_id[i]["per100g"] or base for i in ids)
+        self.lines[n] = self.lines[n] | {"flavours": ids, "names": names, "rate": rate, "price": max(1, billing.half_up(rate * grams / 100)), "label": f"{', '.join(names)} {grams} g"}
 
     @property
     def total(self) -> int:
@@ -119,6 +133,8 @@ class Sale:
         if self.stage in ("qr", "cash"):
             self.stage = "open"
         self._open()
+        if self.lines and not self.flavours and self.tub()["need"] in ("flavour", "too_heavy"):
+            raise ValueError(f"Pick the flavours for cup {len(self.lines) + 1}, or take it off the scale")   # never give a weighed cup away
         if self.flavours or not self.lines:
             self.add_tub()
         self.stage, self.token = how, self.token or secrets.token_urlsafe(9)

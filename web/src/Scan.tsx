@@ -18,7 +18,7 @@ const FINE = 200, SNOW = '#E9EFF3'
 const SAY: Partial<Record<Step, string>> = { pieces: 'Looking at what’s in it', colours: 'Sorting its colours' }
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export default function Scan({ menu, onUse, onClose }: { menu: Menu; onUse: (id: string) => void; onClose: () => void }) {
+export default function Scan({ menu, cup, onUse, onClose }: { menu: Menu; cup: number; onUse: (id: string) => void; onClose: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null), root = useRef<HTMLDivElement>(null), video = useRef<HTMLVideoElement>(null), haze = useRef<HTMLVideoElement>(null), stage = useRef<Stage>(null), film = useRef<gsap.core.Timeline>(null), run = useRef(0), mind = useRef<Float32Array | null>(null)
   const [step, setStep] = useState<Step>('aim'), [cam, setCam] = useState<'asking' | 'on' | 'off'>('asking'), [why, setWhy] = useState(''), [photo, setPhoto] = useState('')
   const [got, setGot] = useState<Reading | null>(null), [order, setOrder] = useState<Match[]>([]), [left, setLeft] = useState(0), [pick, setPick] = useState(''), [note, setNote] = useState(''), [taught, setTaught] = useState<Look[]>([]), [all, setAll] = useState(false)
@@ -124,7 +124,7 @@ export default function Scan({ menu, onUse, onClose }: { menu: Menu; onUse: (id:
       {step === 'found' && f && <div className="verdict">
         <div><b>{f.name}</b><p>{note || (sure && sure)}</p></div>
         <div className="near"><span>Not right?</span>{others.map((g) => <Pick key={g.id} g={g} />)}<button onClick={() => setAll(true)}>Choose another</button></div>
-        <div className="row"><button onClick={again}>Scan again</button><button className="go" onClick={() => onUse(pick)} disabled={f.sold_out}>{f.sold_out ? 'Sold out today' : 'Put it in the tub'}</button></div>
+        <div className="row"><button onClick={again}>Scan again</button><button className="go" onClick={() => onUse(pick)} disabled={f.sold_out}>{f.sold_out ? 'Sold out today' : cup > 1 ? `Put it in cup ${cup}` : 'Put it in the cup'}</button></div>
       </div>}
       {step === 'lost' && <div className="verdict"><div><b>I don’t know this one</b><p>Fill the whole ring with ice cream, in good light. Or tell me what it is and I’ll remember.</p></div><div className="row"><button onClick={() => setAll(true)}>Tell me</button><button className="go" onClick={again}>Scan again</button></div></div>}
       {all && <div className="all" onClick={(e) => { if (e.target === e.currentTarget) setAll(false) }}><div>{menu.flavours.filter((g) => !g.hidden).map((g) => <Pick key={g.id} g={g} />)}</div></div>}
