@@ -15,7 +15,7 @@ export default function SignIn({ me, onIn }: { me: Me; onIn: () => void }) {
     try { stage.current = new Stage(canvas.current!, true) } catch { /* signing in works without the picture */ }
     const f = () => setNarrow(innerWidth < 900); addEventListener('resize', f); return () => { removeEventListener('resize', f); stage.current?.dispose(); stage.current = null }
   }, [])
-  useEffect(() => { stage.current?.order([{ flavours: SCOOPS, count: Math.min(7, digits) }], { side: narrow ? 0 : -.17, z: 8.8, y: 2.6, look: narrow ? -.6 : .62, room: .62 }) }, [digits, narrow])
+  useEffect(() => { stage.current?.order([{ flavours: SCOOPS, count: Math.min(7, digits) }], { side: narrow ? 0 : -.2, z: 8.8, y: 2.6, look: narrow ? -.6 : .62, room: .5 }) }, [digits, narrow])
   return (
     <main className="door" style={{ '--set': SET, '--ink': inkOn(SET) } as React.CSSProperties}>
       <Backdrop set={SET} />
