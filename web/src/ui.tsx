@@ -1,6 +1,7 @@
 import { CircleAlert, Delete, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
-import type { Flavour } from './api'
+import { rupees, weigh, type Flavour } from './api'
+import { hasPhoto } from './film/looks'
 
 export function Mark({ size = 28, className }: { size?: number; className?: string }) {
   return (
@@ -10,50 +11,39 @@ export function Mark({ size = 28, className }: { size?: number; className?: stri
   )
 }
 
-const OWN = new Set('almond blackcurrant brownie bubblegum butterscotch chai chikoo coconut coffee cookies dark fig guava hazelnut jamun kesarpista litchi mango mint oatmilk paan peanut rose saltedcaramel strawberry unicorn vanilla walnut'.split(' '))
-export const hasPhoto = (id: string) => OWN.has(id)
+type Look = Pick<Flavour, 'id' | 'color'>
 /** One scoop, photographed on the 3D set. A flavour the owner added borrows the plainest scoop and tints it. */
-export function Scoop({ f, className = '' }: { f: Pick<Flavour, 'id' | 'color'>; className?: string }) {
-  if (OWN.has(f.id)) return <img className={`scoop ${className}`} src={`/scoops/${f.id}.webp`} alt="" draggable={false} />
+export function Scoop({ f, className = '' }: { f: Look; className?: string }) {
+  if (hasPhoto(f.id)) return <img className={`scoop ${className}`} src={`/scoops/${f.id}.webp`} alt="" draggable={false} />
   return <span className={`scoop own ${className}`} style={{ '--c': f.color } as CSSProperties}><img src="/scoops/coconut.webp" alt="" draggable={false} /></span>
 }
-
-/** A full cup of one flavour. */
-export const cupOf = (id: string) => `/tubs/${OWN.has(id) ? id : 'coconut'}.webp`
-
 /** A few scoops side by side, for lists. */
-export const Scoops = ({ of }: { of: Pick<Flavour, 'id' | 'color'>[] }) => <span className="scoops">{of.slice(0, 3).map((f) => <Scoop key={f.id} f={f} />)}</span>
+export const Scoops = ({ of }: { of: Look[] }) => <span className="scoops">{of.slice(0, 3).map((f) => <Scoop key={f.id} f={f} />)}</span>
 
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'plain' | 'ghost' | 'outline' | 'danger'; size?: 's' | 'm' | 'l'; icon?: boolean }
-export const Btn = ({ kind = 'plain', size = 'm', icon, className = '', type = 'button', ...p }: BtnProps) => <button type={type} className={`btn ${className}`} data-kind={kind} data-size={size} data-icon={icon || undefined} {...p} />
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'go' | 'glass' | 'bad' | 'bare'; size?: 's' | 'l'; icon?: boolean }
+export const Btn = ({ kind, size, icon, className = '', type = 'button', ...p }: BtnProps) => <button type={type} className={`btn ${className}`} data-kind={kind} data-size={size} data-icon={icon || undefined} {...p} />
+export const Field = ({ label, help, children }: { label: string; help?: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}{help && <small>{help}</small>}</label>
+export const Check = ({ label, help, ...p }: { label: string; help?: string } & React.InputHTMLAttributes<HTMLInputElement>) => <label className="check"><span>{label}{help && <small>{help}</small>}</span><input className="switch" type="checkbox" {...p} /></label>
 
-export const Field = ({ label, help, children }: { label: string; help?: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}{help && <span className="help">{help}</span>}</label>
-export const Panel = ({ title, side, children, className = '' }: { title?: string; side?: ReactNode; children: ReactNode; className?: string }) => <section className={`panel ${className}`}>{(title || side) && <header>{title && <h2>{title}</h2>}{side}</header>}{children}</section>
-export const Badge = ({ tone, children }: { tone?: 'good' | 'warn' | 'bad'; children: ReactNode }) => <span className="badge" data-tone={tone}>{children}</span>
-export const Empty = ({ pic, title, children, action }: { pic?: string; title: string; children?: ReactNode; action?: ReactNode }) => <div className="empty">{pic && <img src={`/tubs/${pic}.webp`} alt="" />}<h3>{title}</h3>{children && <p>{children}</p>}{action}</div>
-export const Seg = <T extends string>({ value, options, onChange, label }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; label: string }) => <div className="seg" role="group" aria-label={label}>{options.map(([v, name]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>{name}</button>)}</div>
-
-/** Bars for one measure over time. The best one is named; touching another names that one instead. */
-export function Chart({ bars, format, label }: { bars: { key: string | number; axis?: string; name: string; value: number }[]; format: (n: number) => string; label: string }) {
-  const [at, setAt] = useState<number | null>(null)
-  const peak = Math.max(1, ...bars.map((b) => b.value)), unit = 10 ** Math.floor(Math.log10(peak)), top = [1, 2, 3, 4, 5, 6, 8, 10].map((n) => n * unit).find((n) => n >= peak)!
-  const best = bars.findIndex((b) => b.value === peak), on = at ?? best
+/** The bill, as paper. The till, the customer's screen and the day's records all show this same strip. */
+export type Row = { names: string[]; grams: number; rate?: number; price: number; now?: boolean }
+export function Paper({ title, side, rows, total, empty, extra, foot, onRow, open, tools, stamp }: { title: string; side?: ReactNode; rows: Row[]; total: number; empty?: string; extra?: ReactNode; foot?: ReactNode; onRow?: (i: number) => void; open?: number | null; tools?: (i: number) => ReactNode; stamp?: { text: string; bad?: boolean } }) {
+  const many = rows.length > 1, end = useRef<HTMLOListElement>(null)
+  useEffect(() => { const e = end.current; if (e) e.scrollTop = e.scrollHeight }, [rows.length])
   return (
-    <>
-      <div className="chart" role="img" aria-label={label} onPointerLeave={() => setAt(null)}>
-        {[top, top / 2, 0].map((v) => <div key={v} className="grid" style={{ bottom: `calc(26px + (100% - 56px) * ${v / top})` }}><span>{format(v)}</span></div>)}
-        <div className="bars" data-on={at !== null || undefined}>{bars.map((b, i) => <div key={b.key} data-at={i === at || undefined} style={{ '--h': `${b.value / top * 100}%` } as CSSProperties} onPointerEnter={() => setAt(i)} onClick={() => setAt(i)}>
-          {i === on && b.value > 0 && <b>{b.name}, {format(b.value)}</b>}<i style={{ height: `${b.value / top * 100}%`, animationDelay: `${i * 14}ms` }} />{b.axis && <span>{b.axis}</span>}</div>)}</div>
-      </div>
-      <table className="sr"><caption>{label}</caption><tbody>{bars.map((b) => <tr key={b.key}><th>{b.name}</th><td>{format(b.value)}</td></tr>)}</tbody></table>
-    </>
+    <div className="paper"><div>
+      <header><b>{title}</b>{side && <span>{side}</span>}</header>
+      <ol ref={end}>{rows.length ? rows.map((r, i) => {
+        const body = <><b>{r.names.join(', ') || 'Flavour not picked yet'}</b><span className="cost">{r.price ? rupees(r.price) : ''}</span><small>{many && `Cup ${i + 1}, `}{weigh(r.grams)}{r.rate ? ` at ${rupees(r.rate)} for 100 g` : ''}</small></>
+        return <li key={i} data-now={r.now || undefined} data-open={open === i || undefined}>{onRow && !r.now ? <button aria-expanded={open === i} onClick={() => onRow(i)}>{body}</button> : body}{open === i && tools?.(i)}</li>
+      }) : <li className="none">{empty}</li>}</ol>
+      {extra}
+      <p className="total"><span>{many ? `${rows.length} cups` : 'Total'}</span><span className="big">{rupees(total)}</span></p>
+      {foot && <div className="foot">{foot}</div>}
+      {stamp && <span className="stamp-paid" data-bad={stamp.bad || undefined}>{stamp.text}</span>}
+    </div></div>
   )
 }
-
-/** The best sellers, longest bar first. */
-export const Rank = ({ of }: { of: { id: string; name: string; color: string; share: number; value: string }[] }) => (
-  <ol className="rank">{of.map((f) => <li key={f.id}><Scoop f={f} /><div className="line"><span>{f.name}</span><i style={{ '--w': `${Math.max(2, f.share * 100)}%` } as CSSProperties} /></div><b>{f.value}</b></li>)}</ol>
-)
 
 export function Pad({ value, onChange, max = 5 }: { value: string; onChange: (v: string) => void; max?: number }) {
   const press = (k: string) => onChange(k === 'back' ? value.slice(0, -1) : (value + k).slice(0, max))
@@ -67,29 +57,22 @@ export function Pad({ value, onChange, max = 5 }: { value: string; onChange: (v:
     }
     addEventListener('keydown', key); return () => removeEventListener('keydown', key)
   }, [])
-  return (
-    <div className="pad" ref={el}>
-      {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'back'].map((k, i) => k === '' ? <span key={i} /> : (
-        <button key={i} type="button" onClick={() => press(k)} aria-label={k === 'back' ? 'Delete last digit' : k}>
-          {k === 'back' ? <Delete size={28} strokeWidth={1.8} /> : k}
-        </button>
-      ))}
-    </div>
-  )
+  return <div className="pad" ref={el}>{['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'back'].map((k, i) => k === '' ? <span key={i} /> : <button key={i} type="button" onClick={() => press(k)} aria-label={k === 'back' ? 'Delete last digit' : k}>{k === 'back' ? <Delete size={27} strokeWidth={1.9} /> : k}</button>)}</div>
 }
 
-export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Dialog({ title, onClose, children, bare }: { title: string; onClose: () => void; children: ReactNode; bare?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { const d = ref.current!; d.showModal(); (d.querySelector<HTMLElement>('input, select') ?? d).focus(); return () => d.close() }, [])
   return (
-    <dialog ref={ref} tabIndex={-1} className={wide ? 'wide' : ''} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }} aria-label={title}>
-      <div className="dialog">
-        <header><h2>{title}</h2><Btn kind="ghost" icon onClick={onClose} aria-label="Close"><X size={22} /></Btn></header>
-        {children}
-      </div>
+    <dialog ref={ref} tabIndex={-1} className={bare ? 'clear' : ''} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }} aria-label={title}>
+      {bare ? children : <div className="dialog"><header><h2>{title}</h2><Btn kind="bare" icon onClick={onClose} aria-label="Close"><X size={23} /></Btn></header>{children}</div>}
     </dialog>
   )
 }
+
+/** Taking weighed ice cream off a bill always needs a reason. The owner sees it in the day's record. */
+const WHY = [['left', 'The customer left'], ['mistake', 'Rung up by mistake'], ['wasted', 'Spilled or wasted'], ['test', 'Just testing']] as const
+export const Why = ({ title, note, onClose, onPick }: { title: string; note: string; onClose: () => void; onPick: (why: string) => void }) => <Dialog title={title} onClose={onClose}><p>{note}</p><div className="why">{WHY.map(([k, name]) => <Btn key={k} onClick={() => onPick(k)}>{name}</Btn>)}</div></Dialog>
 
 /** Runs an action, holds the button while it works, and keeps what went wrong next to it. */
 export function useAct() {
@@ -101,5 +84,12 @@ export function useAct() {
   }
   return { busy, error, act, setError }
 }
+export const Problem = ({ children }: { children: ReactNode }) => (children ? <p className="problem" role="alert"><CircleAlert size={19} /><span>{children}</span></p> : null)
 
-export const Problem = ({ children }: { children: ReactNode }) => (children ? <p className="problem" role="alert"><CircleAlert size={18} /><span>{children}</span></p> : null)
+export function printBill(id: number) {
+  document.getElementById('receipt')?.remove()
+  const f = Object.assign(document.createElement('iframe'), { id: 'receipt', src: `/api/bills/${id}/receipt`, title: 'Receipt' })
+  f.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden'
+  f.onload = () => f.contentWindow!.print()
+  document.body.append(f)
+}

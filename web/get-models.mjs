@@ -1,5 +1,5 @@
 // Fetches the two ready-made models once, so the app never needs the internet for them.   npm run models
-//   CLIP ViT-B/32 by OpenAI (MIT), 89 MB, tells flavours apart.   EfficientDet-Lite2 by Google (Apache 2.0) watches the counter:  npm run models camera
+//   CLIP ViT-B/32 by OpenAI (MIT), 89 MB, tells flavours apart.   EfficientDet-Lite2 by Google (Apache 2.0) spots phones:  npm run models camera
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 

@@ -1,17 +1,17 @@
-export type Flavour = { id: string; name: string; color: string; per100g: number | null; sold_out: boolean; hidden: boolean; left?: number | null }
+export type Flavour = { id: string; name: string; color: string; per100g: number | null; sold_out: boolean; hidden: boolean }
 export type Need = 'take_off' | 'scale' | 'unreadable' | 'weight' | 'too_heavy' | 'flavour' | 'settling' | null
 export type Line = { flavours: string[]; names: string[]; grams: number; rate: number; price: number; source: 'scale' | 'typed' | 'test' }
 export type Sale = {
   stage: 'open' | 'qr' | 'cash' | 'done'
   tub: { flavours: string[]; grams: number; rate: number; price: number; source: Line['source']; need: Need }
-  typed: number | null; lines: Line[]; total: number; demo: boolean
+  typed: number | null; lines: Line[]; total: number; demo: boolean; worth: number; note: string | null
   bill: { id: number; bill_no: string; total: number; payment: Payment; tendered: number | null; change_due: number | null } | null
   scale: { online: boolean; test: boolean }
 }
 export type Payment = 'cash' | 'upi' | 'demo'
 export type User = { id: number; name: string; role: 'owner' | 'staff' }
 export type Me = { shop: string; new: boolean; user: User | null; people: User[] }
-export type Menu = { flavours: Flavour[]; rate: number; voice: boolean; camera: { empty_s: number } }
+export type Menu = { flavours: Flavour[]; rate: number; cup: number }
 
 export class Refused extends Error {
   constructor(message: string, public status: number) { super(message) }
@@ -21,8 +21,8 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
   let r: Response
   try {
     r = await fetch(`/api/${path}`, {
-      method, headers: body instanceof Blob || body === undefined ? {} : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
+      method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch { throw new Refused('The counter computer is not answering. Check that Boomerang is running.', 0) }
   const data = await r.json().catch(() => null)

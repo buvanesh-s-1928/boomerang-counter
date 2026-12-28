@@ -39,5 +39,7 @@ export function lookOf(f: { id: string; color: string }): LookOf {
   const [r, g, bl] = [1, 3, 5].map((i) => parseInt(f.color.slice(i, i + 2), 16) / 255), hex = (v: number[]) => '#' + v.map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('')
   return { base: f.color, deep: hex([r ** 1.8 * .85, g ** 1.8 * .8, bl ** 1.8 * .85]), set: hex([r * .94, g * .92, bl * .93]) }
 }
+/** Flavours that have pictures of their own. */
+export const hasPhoto = (id: string) => id in LOOKS
 /** Dark sets take milk-white type, light sets take jamun ink. */
 export const inkOn = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2); return .21 * r + .72 * g + .07 * b < .2 ? '#FFFDF8' : '#2A1530' }

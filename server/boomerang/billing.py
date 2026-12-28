@@ -10,6 +10,8 @@ def fy_of(ts: float) -> str:
 
 
 def bill_no(prefix: str, fy: str, seq: int) -> str:
+    if fy == DEMO_FY:
+        return f"DEMO/{seq:05d}"
     return f"{prefix}/{fy}/{seq:05d}"
 
 
@@ -35,6 +37,7 @@ def compute(items: list[dict], tax: dict) -> dict:
 
 
 PAID = {"upi": "Paid by UPI", "cash": "Paid by cash", "demo": "Exhibition demo, no money taken"}
+DEMO_FY = "demo"      # demo sales have numbers of their own, so the tax series never has a gap or a pretend bill
 
 
 def money(p: int) -> str:

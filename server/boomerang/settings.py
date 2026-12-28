@@ -41,6 +41,8 @@ class Settings:
             raise ValueError("A UPI ID looks like name@bank")
         if not new["pay"]["demo"] and not new["pay"]["upi_id"]:
             raise ValueError("Add the shop's UPI ID before taking real payments")
+        if not new["pay"]["demo"] and not new["weight"]["tub_g"]:
+            raise ValueError("Weigh an empty cup first, in Price and weight. Without it, customers pay for the cup too.")
         new["phone"]["url"] = new["phone"]["url"].rstrip("/")
         if new["phone"]["url"] and not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:\d{1,5})?", new["phone"]["url"]):
             raise ValueError("The phone address looks like https://bills.example.com")

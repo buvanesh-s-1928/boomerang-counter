@@ -23,6 +23,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+KEY = Path(__file__).resolve().parent.parent / "data" / "scale.key"      # made by the counter; without it the counter ignores the readings
 CONFIG = Path(__file__).with_name("weight_config.json")
 H = 120   # every display is scaled to this height before reading
 
@@ -263,7 +264,7 @@ class Counter:
             return
         self.sent_at = now
         try:
-            urllib.request.urlopen(urllib.request.Request(self.url, json.dumps(m).encode(), {"Content-Type": "application/json"}), timeout=1).close()
+            urllib.request.urlopen(urllib.request.Request(self.url, json.dumps(m).encode(), {"Content-Type": "application/json", "X-Scale-Key": KEY.read_text().strip() if KEY.exists() else ""}), timeout=1).close()
             self.sent = m
             if self.down:
                 print("The counter is back.", flush=True)

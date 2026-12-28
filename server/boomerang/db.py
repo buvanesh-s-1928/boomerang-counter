@@ -22,7 +22,12 @@ CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, staff_id INT, create
 CREATE TABLE IF NOT EXISTS moments(id INTEGER PRIMARY KEY, ts REAL NOT NULL, kind TEXT NOT NULL, staff_id INT, photo BLOB, seen INT NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS moments_ts ON moments(ts);
 CREATE TABLE IF NOT EXISTS taught(id INTEGER PRIMARY KEY, ts REAL NOT NULL, flavour TEXT NOT NULL, sig TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS stock(flavour TEXT PRIMARY KEY, left_g INT NOT NULL);
+CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, ts REAL NOT NULL, kind TEXT NOT NULL, staff_id INT, why TEXT, what TEXT, grams INT, value INT);
+CREATE INDEX IF NOT EXISTS log_ts ON log(ts);
+CREATE TRIGGER IF NOT EXISTS log_kept BEFORE DELETE ON log BEGIN SELECT RAISE(ABORT, 'The log is never deleted'); END;
+CREATE TRIGGER IF NOT EXISTS log_fixed BEFORE UPDATE ON log BEGIN SELECT RAISE(ABORT, 'The log is never changed'); END;
+CREATE TRIGGER IF NOT EXISTS bills_kept BEFORE DELETE ON bills WHEN OLD.fy<>'sample' BEGIN SELECT RAISE(ABORT, 'Bills are never deleted'); END;
+CREATE TABLE IF NOT EXISTS closes(id INTEGER PRIMARY KEY, ts REAL NOT NULL, staff_id INT, expected INT NOT NULL, counted INT NOT NULL, left_in INT NOT NULL);
 CREATE TABLE IF NOT EXISTS watched(slot INT NOT NULL, staff_id INT NOT NULL, here REAL NOT NULL, phone REAL NOT NULL, away REAL NOT NULL, PRIMARY KEY(slot, staff_id));
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
 """
@@ -35,8 +40,9 @@ class Db:
         self.db = sqlite3.connect(self.folder / "boomerang.db", isolation_level=None, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
-        if "sample" not in {r["name"] for r in self.q("PRAGMA table_info(bills)")}:      # a shop file from before the sample month
-            self.db.execute("ALTER TABLE bills ADD COLUMN sample INT NOT NULL DEFAULT 0")
+        for table, col, kind in (("bills", "sample", "INT NOT NULL DEFAULT 0"), ("bills", "ref", "TEXT"), ("sessions", "seen", "REAL")):      # a shop file from an earlier version
+            if col not in {r["name"] for r in self.q(f"PRAGMA table_info({table})")}:
+                self.db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
 
     def q(self, sql, *a) -> list[dict]:
         return [dict(r) for r in self.db.execute(sql, a)]

@@ -6,14 +6,12 @@ cd "$(dirname "$0")/.."
 [ "$(uname -m)" = aarch64 ] || { echo "This needs the 64-bit Raspberry Pi OS."; exit 1; }
 [ -d web/dist ] || { echo "web/dist is missing. On the laptop run scripts/send-to-pi.ps1 first."; exit 1; }
 
-echo "1/4 Tools"
+echo "1/3 Tools"
 sudo apt-get install -y -qq python3-venv python3-opencv python3-numpy v4l-utils curl chromium wlr-randr
-echo "2/4 The counter"
+echo "2/3 The counter"
 [ -d .venv ] || python3 -m venv --system-site-packages .venv
-.venv/bin/pip install -q -e "server[voice]"
-echo "3/4 Speech (about 140 MB)"
-.venv/bin/python -c "from faster_whisper import WhisperModel; from boomerang.voice import MODEL; WhisperModel(MODEL, device='cpu', compute_type='int8', download_root='models')"
-echo "4/4 Link for phones"
+.venv/bin/pip install -q -e "server"
+echo "3/3 Link for phones"
 mkdir -p bin
 [ -x bin/cloudflared ] || { curl -fsSL -o bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64 && chmod +x bin/cloudflared; }
 

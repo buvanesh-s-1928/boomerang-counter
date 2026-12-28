@@ -1,29 +1,28 @@
-# Boomerang design system
+# Boomerang design
 
-One idea: **the ice cream brings the colour, everything else stays quiet.** Two kinds of screen share it.
+One idea: **the ice cream paints the room.** The whole screen takes the colour of the flavour in play. In front of it stand real 3D cups, the flavour's name in huge letters behind them, and one strip of white paper that is the bill.
 
-- **Working screens** (Sell, Bills, Sales, Flavours, Team, Settings): pale canvas, white panels, plum ink. Colour comes from the flavours.
-- **Film screens** (Scan, the customer's screen): full colour of the flavour in play, one light, a real 3D cup. Styles in `web/src/film.css`.
+## The pieces
 
-## Tokens (`web/src/design/tokens.css`)
+- **The wall** (`wall.tsx`, `.set` and `.wall` in `film.css`): the flavour's colour, and its name. Before anything is chosen it is snow.
+- **The cups** (`film/stage.ts`): every scoop and cup is modelled here. One cup on screen for each cup in the order. Scoops always sit in a cup.
+- **The paper**: the same bill on the till, the customer's screen, the phone and the printer. Torn edge at the bottom, a stamp when it is Paid, Demo or Cancelled.
+- **Glass** (`.glass-box`): holds the flavours and the settings. Nothing else gets a box.
 
-| What | Values | Rule |
-|---|---|---|
-| Ink | `--ink`, `--ink-2` | Main text, helper text. Never grey text on a flavour colour. |
-| Surfaces | `--canvas`, `--surface`, `--sunken` | Page, panel, quiet control |
-| Action | `--action` | One filled button per screen: the next step |
-| Accent | `--accent`, `--accent-soft` | Where you are, what is chosen, chart bars |
-| State | `--good`, `--warn`, `--bad` + `-soft` | Always with words, never colour alone |
-| Type | Anek Latin, `--t-12` to `--t-64` | Headings and numbers are condensed and bold |
-| Space | `--s1` 4 px to `--s7` 48 px | Panels are 24 px inside and 24 px apart |
-| Shape | press 999, field 14, tile 20, panel 24 | Things you press are round, things that hold are softly square |
-| Motion | `--quick` 140 ms, `--calm` 320 ms, `--settle` | Movement answers a tap or shows a change |
-| Touch | `--hit` 48 px | Smallest main control |
+## Rules
 
-## Parts (`web/src/ui.tsx`, `web/src/design/parts.css`)
+| What | Rule |
+|---|---|
+| Ink | Plum on everything. Never grey text on a flavour colour. |
+| Action | One filled button on a screen: the next step |
+| Type | Anek Latin. Names and numbers are condensed and heavy, the rest is plain |
+| State | Always in words, never by colour alone |
+| Movement | Answers a tap or shows a change. Off when the computer asks for less movement |
+| Touch | Main controls are at least 48 px high |
+| Words | Short and plain. Say what to do next |
 
-`Btn` (primary, plain, ghost, outline, danger; s, m, l), `Field`, `Panel`, `Badge`, `Seg`, `Empty`, `Dialog`, `Pad`, `Problem`, `Chart`, `Rank`, `Scoop`, `Scoops`. A screen may place a part in `screens.css`. It never restyles one.
+Colours, sizes and buttons are in `style.css`, the working pages in `room.css`, the customer's screen and the identification film in `film.css`. Those last two are sized by `--u`, so they look the same on any display.
 
 ## An order
 
-An order is a row of cups. Each cup has its own flavours, weight and price. One total, one QR and one bill cover all of them. The till, the customer's screen and the phone bill all call them Cup 1, Cup 2 and so on. On the customer's screen each 3D cup carries the same number as its row in the list.
+An order is a row of cups. Each cup has its own flavours, weight and price. One total, one QR and one bill cover them all. Every screen calls them Cup 1, Cup 2 and so on.

@@ -19,13 +19,25 @@ export function toLab(r: number, g: number, b: number): Lab {
 const hex = (r: number, g: number, b: number) => '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')
 const quant = (v: Float32Array, n = 11) => { const s = v.slice().sort(); return Array.from({ length: n }, (_, i) => +s[Math.min(s.length - 1, Math.round((.03 + .94 * i / (n - 1)) * (s.length - 1)))].toFixed(2)) }
 
+/** The average round every spot, by running sums, so a wide blur costs no more than a narrow one. */
 function blur(src: Float32Array, r: number) {
-  const run = (from: Float32Array, dx: number, dy: number) => { const out = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, n = 0; for (let k = -r; k <= r; k++) { const X = x + k * dx, Y = y + k * dy; if (X >= 0 && Y >= 0 && X < N && Y < N) { s += from[Y * N + X]; n++ } } out[y * N + x] = s / n } return out }
-  return run(run(src, 1, 0), 0, 1)
+  const run = (from: Float32Array, step: number, line: number) => {
+    const out = new Float32Array(N * N)
+    for (let k = 0; k < N; k++) {
+      const o = k * line; let s = 0, n = 0
+      for (let i = 0; i < r; i++) { s += from[o + i * step]; n++ }
+      for (let i = 0; i < N; i++) { if (i + r < N) { s += from[o + (i + r) * step]; n++ } if (i - r - 1 >= 0) { s -= from[o + (i - r - 1) * step]; n-- } out[o + i * step] = s / n }
+    }
+    return out
+  }
+  return run(run(src, 1, N), N, 1)
 }
 
 /** `px` is an N by N picture with the ice cream filling the ring. */
-export function read(px: Uint8ClampedArray): Reading {
+export function read(px: Uint8ClampedArray): Reading { return work(px, true) as Reading }
+/** Only the numbers used for comparing. Five times quicker, for looking at many patches of one picture. */
+export const sign = (px: Uint8ClampedArray): Sig => work(px, false).sig!
+function work(px: Uint8ClampedArray, full: boolean): Partial<Reading> {
   const L = new Float32Array(N * N), A = new Float32Array(N * N), B = new Float32Array(N * N), inside = new Uint8Array(N * N), at: number[] = []
   for (let i = 0; i < N * N; i++) {
     const [l, a, b] = toLab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]); L[i] = l; A[i] = a; B[i] = b
@@ -35,7 +47,9 @@ export function read(px: Uint8ClampedArray): Reading {
   const take = (v: Float32Array) => Float32Array.from(at, (i) => v[i]), l = take(L), a = take(A), b = take(B)
 
   // the colours: groups of like pixels, started far apart so that a few dark chips still get a group of their own
-  const seeds: Lab[] = []; const mid = (v: number[]) => v[5], ql = quant(l), qa = quant(a), qb = quant(b)
+  const ql = quant(l), seeds: Lab[] = [], group = new Uint8Array(N * N).fill(255); let palette: Swatch[] = []
+  if (full) {
+  const mid = (v: number[]) => v[5], qa = quant(a), qb = quant(b)
   seeds.push([mid(ql), mid(qa), mid(qb)])
   const near = (i: number, c: Lab[]) => { let best = 0, d = 1e9; for (let k = 0; k < c.length; k++) { const e = ((l[i] - c[k][0]) * .7) ** 2 + (a[i] - c[k][1]) ** 2 + (b[i] - c[k][2]) ** 2; if (e < d) { d = e; best = k } } return [best, d] }
   while (seeds.length < 5) { const d = Array.from(at, (_, i) => near(i, seeds)[1]), order = d.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0]), i = order[Math.floor(order.length * .012)][1]; seeds.push([l[i], a[i], b[i]]) }
@@ -46,8 +60,9 @@ export function read(px: Uint8ClampedArray): Reading {
     sums.forEach((s, k) => { if (s[3]) seeds[k] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]] })
   }
   const order = sums.map((s, k) => [s[3], k]).filter(([n]) => n > at.length * .008).sort((p, q) => q[0] - p[0]).map(([, k]) => k), rank = new Map(order.map((k, i) => [k, i]))
-  const palette = order.map((k) => ({ hex: hex(sums[k][4] / sums[k][3], sums[k][5] / sums[k][3], sums[k][6] / sums[k][3]), lab: seeds[k], share: sums[k][3] / at.length }))
-  const group = new Uint8Array(N * N).fill(255); own.forEach((k, i) => { group[at[i]] = rank.get(k) ?? 0 })
+  palette = order.map((k) => ({ hex: hex(sums[k][4] / sums[k][3], sums[k][5] / sums[k][3], sums[k][6] / sums[k][3]), lab: seeds[k], share: sums[k][3] / at.length }))
+  own.forEach((k, i) => { group[at[i]] = rank.get(k) ?? 0 })
+  }
 
   // the pieces: spots that stand out from the ice cream round them
   const bl = blur(L, 11), ba = blur(A, 11), bb = blur(B, 11), sl = blur(L, 1), sa = blur(A, 1), sb = blur(B, 1), odd = new Uint8Array(N * N)
@@ -68,7 +83,7 @@ export function read(px: Uint8ClampedArray): Reading {
   const rough = [1, 3].map((r) => { const s = blur(L, r); let v = 0; for (const i of at) v += Math.abs(L[i] - s[i]); return +(v / at.length).toFixed(3) })
   // colour measured against its own brightness stays the same in shade and in light
   const hue = (v: Float32Array) => quant(Float32Array.from(v, (x, i) => x / (l[i] + 16) * 100))
-  return { sig: { l: ql, a: hue(a), b: hue(b), t: rough.map((v) => +(v / (ql[5] + 16) * 100).toFixed(3)), p: +(odds / at.length).toFixed(4) }, palette, pieces: pieces.slice(0, 9).map(({ n: _, ...p }) => p), body: palette[0].hex, group, inside }
+  return { sig: { l: ql, a: hue(a), b: hue(b), t: rough.map((v) => +(v / (ql[5] + 16) * 100).toFixed(3)), p: +(odds / at.length).toFixed(4) }, palette, pieces: pieces.slice(0, 9).map(({ n: _, ...p }) => p), body: palette[0]?.hex ?? '', group, inside }
 }
 
 /**

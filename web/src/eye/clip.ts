@@ -16,23 +16,26 @@ let worker: Worker | undefined, ready: Promise<boolean> | undefined, turn = 0
 export function wake() {
   return (ready ??= new Promise((ok) => {
     worker = new Worker(new URL('./clip.worker.ts', import.meta.url), { type: 'module' })
-    worker.addEventListener('message', (e) => { if ('ready' in e.data) ok(e.data.ready) }); worker.addEventListener('error', () => ok(false))
+    worker.addEventListener('message', (e) => { if ('ready' in e.data) ok(e.data.ready) }); worker.addEventListener('error', () => ok(false)); setTimeout(() => ok(false), 25_000)
   }))
 }
 export async function look(px: Uint8ClampedArray): Promise<Float32Array | null> {
   if (!(await wake())) return null
   const id = ++turn
-  return new Promise((ok) => { const f = (e: MessageEvent) => { if (e.data.id === id) { worker!.removeEventListener('message', f); ok(e.data.v) } }; worker!.addEventListener('message', f); worker!.postMessage({ id, px }) })
+  // no answer means the colours decide alone; the screen never waits for ever
+  return new Promise((ok) => { const late = setTimeout(() => { worker!.removeEventListener('message', f); ok(null) }, 12_000), f = (e: MessageEvent) => { if (e.data.id === id) { clearTimeout(late); worker!.removeEventListener('message', f); ok(e.data.v) } }; worker!.addEventListener('message', f); worker!.postMessage({ id, px }) })
 }
 
 export type Verdict = { order: (Match & { z?: number })[]; strange: boolean; near?: number }
-export function decide(sig: Sig, v: Float32Array | null, book: Look[]): Verdict {
+/** `mix` weighs the name, the picture and the colour. One scoop out of several is small, so its name counts for less, as measured on 192 made-up cups. */
+export const WHOLE = [60, 30, .45], ONE_SCOOP = [25, 30, .45]
+export function decide(sig: Sig, v: Float32Array | null, book: Look[], mix = WHOLE): Verdict {
   const colour = byColour(sig, book), far = colour[0]?.d ?? 99
   if (!v) return { order: colour, strange: far > 20 }
   const own = new Map<string, Float32Array[]>(); for (const k of book) if (k.e) own.set(k.id, [...(own.get(k.id) ?? []), open(k.e)])
   const score = colour.map((m) => {
     const w = words.get(m.id), name = w ? dot(v, w) - lean[m.id] : 0, like = Math.max(.6, ...[...(seen.get(m.id) ?? []), ...(own.get(m.id) ?? [])].map((k) => dot(v, k)))
-    return { ...m, z: 60 * name + 30 * like - .45 * m.d }
+    return { ...m, z: mix[0] * name + mix[1] * like - mix[2] * m.d }
   }).sort((a, b) => b.z - a.z), odds = score.map((m) => Math.exp(m.z - score[0].z)), sum = odds.reduce((a, b) => a + b, 0)
   // not ice cream: closer to some other thing, and unlike every picture it knows (scripts/eye/strange.py measures this)
   const near = Math.max(...[...seen.values(), ...own.values()].flat().map((k) => dot(v, k)))

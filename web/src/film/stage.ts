@@ -1,8 +1,7 @@
 import gsap from 'gsap'
 import * as THREE from 'three'
-import type { Reading } from '../eye/read'
 import { lookOf, type LookOf } from './looks'
-import { Dust } from './dust'
+import { Dust, type Parts } from './dust'
 import { cream, pieces, studioLight, unpack, type Clay } from './scoop'
 
 gsap.config({ nullTargetWarn: false })
@@ -119,22 +118,22 @@ export class Stage {
     const s = new THREE.Group() as Scoop; s.add(m, pieces(g, l, seed)); s.userData.id = f.id
     return s
   }
-  /** A full tub of one flavour, already served. */
-  private async served(f: Ref, fine: boolean): Promise<Scoop> {
-    const s = new THREE.Group() as Scoop; s.userData.id = f.id; s.position.y = -.77; s.add(tub())
-    for (let i = 0; i < HEAP; i++) { const one = await this.make(f, fine && i > 3, i * 7 + 5); seat(one, i); s.add(one) }
+  /** A full tub, already served. With several flavours each gets its turn. */
+  private async served(of: Ref | Ref[], fine: boolean): Promise<Scoop> {
+    const all = Array.isArray(of) ? of : [of], s = new THREE.Group() as Scoop; s.userData.id = all.map((f) => f.id).join(); s.position.y = -.77; s.add(tub())
+    for (let i = 0; i < HEAP; i++) { const one = await this.make(all[i % all.length], fine && i > 3, i * 7 + 5); seat(one, i); s.add(one) }
     return s
   }
   private drop(s: THREE.Object3D) { s.removeFromParent(); s.traverse((o) => { if (o instanceof THREE.Mesh) { const m = o.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose() } if (o instanceof THREE.InstancedMesh) o.dispose() }) }
 
   private shoot(to: Partial<Stage['shot']>, secs = 1.5) { gsap.to(this.shot, { ...to, duration: calm() ? 0 : secs, ease: 'power3.inOut', overwrite: true }) }
 
-  /** A full tub of one flavour. The last one leaves on the left as it arrives from the right. */
-  async solo(f: Ref, o: { side?: number; z?: number; y?: number; look?: number } = {}) {
-    const key = 'solo' + f.id; this.shoot({ x: 0, y: o.y ?? 2.5, z: o.z ?? 9.4, look: o.look ?? .5, side: o.side ?? 0, wide: 0 })
+  /** A full tub. The last one leaves on the left as it arrives from the right. */
+  async solo(of: Ref | Ref[], o: { side?: number; z?: number; y?: number; look?: number } = {}) {
+    const key = 'solo' + [of].flat().map((f) => f.id).join(); this.shoot({ x: 0, y: o.y ?? 2.5, z: o.z ?? 9.4, look: o.look ?? .5, side: o.side ?? 0, wide: 0 })
     if (this.wanted === key) return
     this.wanted = key
-    const s = await this.served(f, true)
+    const s = await this.served(of, true)
     if (this.wanted !== key || this.off) return this.drop(s)
     const old = this.now, quick = calm(); this.now = s; this.hero.add(s); this.hero.visible = true
     this.clearCups()
@@ -151,8 +150,8 @@ export class Stage {
   private clearCups() { this.cups.forEach((c) => { c.seats.forEach((s) => s && this.drop(s)); c.g.removeFromParent() }); this.cups = [] }
   /** The order as it stands: a cup for every cup, each holding as many scoops as its weight calls for, in its own flavours. */
   async order(want: { flavours: Ref[]; count: number }[], o: { side?: number; z?: number; y?: number; look?: number; room?: number } = {}) {
-    const n = Math.min(MOST, want.length), list = want.slice(-n), quick = calm()
-    this.wanted = 'order'; this.shoot({ x: 0, y: o.y ?? 3, z: o.z ?? 9, look: o.look ?? .5, side: o.side ?? 0, wide: 3 + (n - 1) * gap(n), room: o.room ?? .95 })
+    const n = Math.min(MOST, want.length), list = want.slice(-n), quick = calm(), fresh = !this.now && !this.cups.length
+    this.wanted = 'order'; this.shoot({ x: 0, y: o.y ?? 3, z: o.z ?? 9, look: o.look ?? .5, side: o.side ?? 0, wide: 3 + (n - 1) * gap(n), room: o.room ?? .95 }, fresh ? 0 : 1.5)   // opened in the middle of an order: start at the right distance
     if (this.now) { const old = this.now; this.now = null; gsap.to(old.position, { x: -8, duration: quick ? 0 : .7, ease: 'power3.in', onComplete: () => this.drop(old) }) }
     while (this.cups.length > n) { const c = this.cups.pop()!; gsap.killTweensOf(c.g.position); gsap.to(c.g.position, { x: 9, duration: quick ? 0 : .6, ease: 'power3.in', onComplete: () => { c.seats.forEach((s) => s && this.drop(s)); c.g.removeFromParent() } }) }
     while (this.cups.length < n) { const g = new THREE.Group(); g.add(this.cup.clone()); g.position.set(9, -.77, 0); g.rotation.y = -.6; this.scene.add(g); this.cups.push({ g, seats: [] }) }
@@ -175,20 +174,20 @@ export class Stage {
   }
 
   /** Turns a picture into dust, standing exactly where the round picture on the page is. `size` is that circle's share of the screen's height. */
-  picture(px: Uint8ClampedArray, side: number, r: Reading, size: number) {
+  picture(px: Uint8ClampedArray, side: number, parts: Parts, size: number) {
     this.empty(); this.wanted = 'dust'; gsap.killTweensOf(this.shot); Object.assign(this.shot, { x: 0, y: 0, z: 9, look: 0, side: 0, wide: 0 })
     const tall = Math.max(1, 1.25 / this.cam.aspect), high = 2 * 9 * tall * Math.tan(12 * Math.PI / 180)
-    this.dust = new Dust(px, side, r, size * high / 2, this.canvas.clientHeight * this.r.getPixelRatio() / high, high * this.cam.aspect)
+    this.dust = new Dust(px, side, parts, size * high / 2, this.canvas.clientHeight * this.r.getPixelRatio() / high, high * this.cam.aspect)
     this.scene.add(this.dust.points)
     return this.dust
   }
   /** Just under each ball of colour, as shares of the screen. */
   spots() { const d = this.dust; if (!d) return []; const tall = Math.max(1, 1.25 / this.cam.aspect), high = 2 * 9 * tall * Math.tan(12 * Math.PI / 180); return d.balls.map((b) => ({ x: b.x, y: .5 - (.1 - b.r - .16) / high })) }
-  /** Gathers the dust into the flavour it turned out to be. */
-  async become(f: Ref) {
-    const d = this.dust, s = await this.served(f, true)
+  /** Gathers the dust into the cup it turned out to be. */
+  async become(of: Ref[]) {
+    const d = this.dust, s = await this.served(of, true)
     if (!d || this.dust !== d || this.off) return this.drop(s)
-    this.wanted = 'solo' + f.id; this.now = s; this.hero.add(s); this.hero.visible = true; s.visible = false; this.floor.visible = false
+    this.wanted = 'solo' + of.map((f) => f.id).join(); this.now = s; this.hero.add(s); this.hero.visible = true; s.visible = false; this.floor.visible = false
     d.gather(cloud(s), this.hero.rotation.y)
     this.shoot({ x: 0, y: 2.5, z: 9.2, look: .5, side: 0, wide: 0 }, 1.6)
     const quick = calm()

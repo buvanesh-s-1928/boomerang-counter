@@ -1,11 +1,13 @@
 import * as THREE from 'three'
-import { N, type Reading } from '../eye/read'
+import { N } from '../eye/read'
 import { seeded } from './scoop'
 
 /**
  * A photograph taken apart. Every grain is one spot of the real picture and keeps its real colour:
- * first it sits where it was in the picture, then it joins the grains of its own colour, then it helps build the ice cream.
+ * first it sits where it was in the picture, then it joins the grains of its own scoop, then it helps build the cup.
  */
+/** Which scoop each spot belongs to (255 is none of them), and how much of the ice cream each scoop is. */
+export type Parts = { group: Uint8Array; shares: number[] }
 export class Dust {
   readonly points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>
   /** b: sorted by colour. m: drawn together in the middle. c: built into the scoop. */
@@ -14,14 +16,15 @@ export class Dust {
   readonly balls: { x: number; y: number; r: number }[]
   private time = 0
 
-  constructor(px: Uint8ClampedArray, side: number, r: Reading, radius: number, unit: number, wide: number) {
-    const rnd = seeded(77), A: number[] = [], B: number[] = [], M: number[] = [], C: number[] = [], K: number[] = [], D: number[] = [], shares = r.palette.map((p) => p.share)
-    const room = Math.min(wide * .8, 5.4), size = shares.map((s) => Math.cbrt(s) * .74), gap = .3, full = size.reduce((s, v) => s + v * 2, 0) + gap * (size.length - 1), fit = Math.min(1, room / full)
+  constructor(px: Uint8ClampedArray, side: number, { group, shares }: Parts, radius: number, unit: number, wide: number) {
+    const rnd = seeded(77), A: number[] = [], B: number[] = [], M: number[] = [], C: number[] = [], K: number[] = [], D: number[] = []
+    const room = Math.min(wide * .8, 5.4), size = shares.map((s) => Math.cbrt(s) * .92), gap = .62, full = size.reduce((s, v) => s + v * 2, 0) + gap * (size.length - 1), fit = Math.min(1, room / full)
     let x = -full * fit / 2; const mid = size.map((v) => { const c = x + v * fit; x += (v * 2 + gap) * fit; return c }), high = wide ? wide : 1
     this.balls = mid.map((c, i) => ({ x: .5 + c / high, y: 0, r: size[i] * fit }))
     for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
       const u = (i + .5) / side * 2 - 1, v = (j + .5) / side * 2 - 1; if (u * u + v * v > .985) continue
-      const cell = Math.min(N - 1, (j / side * N) | 0) * N + Math.min(N - 1, (i / side * N) | 0), g = r.group[cell], k = g === 255 ? 0 : g, q = (j * side + i) * 4
+      const cell = Math.min(N - 1, (j / side * N) | 0) * N + Math.min(N - 1, (i / side * N) | 0), k = group[cell], q = (j * side + i) * 4
+      if (k === 255) continue
       A.push(u * radius, -v * radius, 0)
       const dir = new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize(), far = Math.pow(rnd(), .12)      // mostly on the outside, so a ball looks solid
       B.push(mid[k] + dir.x * far * size[k] * fit, .1 + dir.y * far * size[k] * fit, dir.z * far * size[k] * fit)

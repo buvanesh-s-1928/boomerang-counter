@@ -15,24 +15,20 @@ The first screen asks for your name and a PIN.
 
 ## A sale
 
-1. Pick the flavours, or press **Scan flavour** and use the laptop's camera or a photo.
-2. Put the tub on the scale. Without a scale, press **Use the practice scale** and hold **Hold to scoop**. You can also type the weight.
-3. Press **Show QR**. The customer scans it, and the bill opens on their phone.
-4. The sale is saved. They can email the bill to themselves or send it on WhatsApp.
+1. Pick the flavours, up to four in a cup, or press **Identify it** and use the camera or a photo.
+2. Put the cup on the scale. Without a scale, use the practice scale or type the weight. Typed weights are marked for the owner.
+3. Press **Show QR** or **Cash**. With the QR, the bill opens on the customer's phone.
+4. For more than one cup, press **Another cup**. One bill covers them all.
 
-**Demo mode is on at first.** No money moves, and the bill says so. To show a real UPI QR, turn it off in Settings and enter the shop's UPI ID. UPI doesn't report back here, so check the money arrived before pressing **Money received**.
+**Demo mode is on at first.** No money moves, the bill says so, and demo bills are never counted in the takings. To show a real UPI QR, turn it off in Settings and enter the shop's UPI ID. UPI doesn't report back here, so check the money arrived before pressing **Money received**.
 
-## The pages
+## The three pages
 
-| Page | What it does |
-|---|---|
-| Sell | Flavours, weight, price, QR or cash |
-| Scan | Tells the flavour from a picture. Correct it once and it remembers |
-| Bills | Every bill by day, print, cancel, export a month |
-| Sales | The day's sales, or 30 days with what sells, busy hours and tubs running out |
-| Flavours | Names, prices, sold out, and what is left in each tub |
-| Team | The laptop's webcam notes how long someone is at the counter, on the phone or away |
-| Settings | Shop, GST, prices, email, people, and a sample month for showing the reports |
+| Page | What it does | Who |
+|---|---|---|
+| Sell | The sale | Everyone |
+| Day | Bills and counting the cash. The owner also sees takings, best sellers, and anything worth a look: cancelled bills, cleared orders, typed weights, phone use | Everyone, with less for staff |
+| Settings | Flavours, price, QR, phone watch, people, what the bill says, email | Owner |
 
 ## Phones that are not on your Wi-Fi
 
@@ -42,23 +38,32 @@ Install Cloudflare's tunnel once with `winget install Cloudflare.cloudflared`. `
 
 In Settings enter a Gmail address and an app password. Google gives app passwords to accounts with 2-step verification turned on.
 
-## How the scanner decides
+## How it tells the flavours
 
-It joins two readers. CLIP ViT-B/32, OpenAI's ready-made model (MIT licence), knows what things look like. A colour reader measures the shades, swirls and pieces. Both run in the browser, so no picture leaves the computer.
+First it looks for round patches of one flavour each, up to four. Then two readers name each patch. CLIP ViT-B/32, OpenAI's ready-made model (MIT licence), knows what things look like. A colour reader measures the shades, swirls and pieces. Everything runs in the browser, so no picture leaves the computer.
 
-It was measured on changed copies of the 28 menu pictures, not on real ice cream: 110 of 112 were right. **Real tubs will look different, so teach it first:** scan each tub, and correct it when it is wrong.
+Measured on 192 made-up cups, not on real ice cream:
 
-## How the team camera works
+| Flavours in the cup | Every one right |
+|---|---|
+| 1 | 43 of 48 |
+| 2 | 46 of 72 |
+| 3 | 18 of 48 |
+| 4 | 3 of 24 |
 
-Press **Start this laptop's camera** on the Team page. Twice a second Google's ready-made EfficientDet-Lite2 (Apache 2.0) looks for people and phones, in the browser, away from the till's own work. It does not recognise faces: the time counts for whoever is signed in. Only minutes are kept, and a photo when a phone stays in hand for three seconds or the counter is empty.
+The right flavour was among the first three guesses for 96 of 100 scoops it found, so those guesses are one tap away, and it says when it is not sure. **Staff should always check before using the answer.** Real tubs will look different: scan each one and correct it, and it remembers.
+
+## The phone watch
+
+The owner turns it on in Settings. Twice a second Google's ready-made EfficientDet-Lite2 (Apache 2.0) looks for one thing: a phone held by a person for several seconds. It does not recognise faces and does not note who is at the counter or away. It keeps a photo for seven days, so the owner can dismiss a wrong one.
 
 ## The ice cream
 
 Every scoop and cup is modelled and lit in this project (`web/src/film`), so nothing here belongs to someone else. The still pictures in `web/public/scoops` and `web/public/tubs` are taken from the same models by `web/src/film/studio.ts`.
 
-## The design system
+## The design
 
-Colours, type sizes, spacing, shapes and speeds live in `web/src/design/tokens.css`, and the shared parts in `parts.css` and `web/src/ui.tsx`. `DESIGN.md` says how to use them.
+`DESIGN.md` says how the screens are put together.
 
 ## On the Raspberry Pi
 
@@ -67,10 +72,13 @@ Colours, type sizes, spacing, shapes and speeds live in `web/src/design/tokens.c
 ## Before real use
 
 - Have your accountant confirm the GST rate.
-- Tell your team when the camera is on. Its photos are deleted after seven days.
-- Back up the `data/` folder. It holds every bill.
+- Tell your team when the phone watch is on.
+- Copy the `data/` folder to another place now and then. The daily backups are on the same disk, so they don't help if the computer is lost.
 
 ## Tests
 
     cd server && pip install -e ".[dev]" && python -m pytest
     cd scale && python -m pytest
+    node --experimental-strip-types scripts/eye/held.test.ts      # the phone watch
+
+`bash server/tests/split.sh` runs the server tests in three parts at once.

@@ -12,6 +12,8 @@ from .settings import Settings
 ADDRESS = re.compile(r"^[^@\s<>\",;]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
 WAITS = (10, 60, 600, 3600)
 KEEP_ADDRESS_S = 30 * 86400
+AN_HOUR = 60           # one counter never needs more, and more would get the shop's address blocked as spam
+LINK_S = 2 * 86400     # a bill can be emailed from its page for two days
 
 
 class Mail:
@@ -38,6 +40,10 @@ class Mail:
             raise ValueError("Check that email address")
         if self.db.one("SELECT COUNT(*) n FROM mail WHERE bill_id=?", bill_id)["n"] >= 3:
             raise ValueError("This bill has already been sent three times")
+        if (self.db.one("SELECT ts FROM bills WHERE id=?", bill_id) or {"ts": 0})["ts"] < self.db.clock() - LINK_S:
+            raise ValueError("This bill is too old to email from here. Ask at the counter.")
+        if self.db.one("SELECT COUNT(*) n FROM mail WHERE ts>?", self.db.clock() - 3600)["n"] >= AN_HOUR:
+            raise ValueError("Too many bills were emailed in the last hour. Try again later.")
         self.db.ins("INSERT INTO mail(ts,bill_id,address) VALUES(?,?,?)", self.db.clock(), bill_id, address)
 
     def due(self) -> dict | None:
