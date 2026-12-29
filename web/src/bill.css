@@ -1,0 +1,9 @@
+/* The bill screen, drawn for 800 x 480. */
+.slab { position: fixed; inset: 0; background: var(--set, #FFA51F); color: var(--ink, #2A1530); display: grid; grid-template-columns: 416px 1fr; overflow: hidden; }
+.slab, .slab * { animation: none !important; transition: none !important; }
+.slab[data-scene=idle] { grid-template-columns: auto auto; place-content: center; align-items: center; gap: 44px; } .slab[data-scene=idle] p { font-size: 68px; font-weight: 780; font-stretch: 80%; line-height: .98; letter-spacing: -.02em; }
+.slab .paper { filter: none; font-size: 21px; margin: 0 0 14px 22px; min-height: 0; } .slab .paper > div { padding: 24px 24px 30px; min-height: 0; height: 466px; } .slab .paper ol { min-height: 0; overflow: hidden; } .slab .paper li { padding: .55em 0; }
+.slab .paper:has(li:nth-child(3)) li { padding: .34em 0; } .slab .paper:has(li:nth-child(4)) { font-size: 18px; } .slab .paper:has(li:nth-child(5)) li small { display: none; } .slab .paper:has(li:nth-child(3)) li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slab aside { display: grid; place-content: center; justify-items: center; text-align: center; gap: 14px; padding: 0 20px; font-size: 25px; font-weight: 680; line-height: 1.1; }
+.slab .qr { width: 312px; height: 312px; padding: 18px; box-sizing: content-box; background: #fff; border-radius: 22px; } .slab .qr svg { shape-rendering: crispEdges; }
+.slab .huge { font-size: 118px; font-weight: 800; font-stretch: 78%; letter-spacing: -.03em; line-height: .9; } .slab .huge small { font-size: .42em; } .slab .ty, .slab .next { font-size: 72px; font-weight: 800; font-stretch: 80%; line-height: .95; letter-spacing: -.02em; } .slab .next { font-size: 50px; } .slab .ty + p + .qr, .slab .ty ~ .qr { width: 210px; height: 210px; }

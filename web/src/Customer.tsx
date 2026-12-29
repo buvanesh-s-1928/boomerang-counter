@@ -10,7 +10,7 @@ import { Mark, Paper, type Row } from './ui'
 import { Backdrop, lines, Roll, Wall } from './wall'
 
 type Scoop = { id: string; name: string; color: string }
-type View = {
+export type View = {
   stage: 'open' | 'qr' | 'cash' | 'done'; shop: string; rate: number
   tub: { flavours: Scoop[]; grams: number; price: number; rate: number; settled: boolean }
   lines: { flavours: Scoop[]; grams: number; price: number }[]
@@ -26,6 +26,10 @@ export function Qr({ value }: { value: string }) {
   return <div className="qr" role="img" aria-label="QR code" dangerouslySetInnerHTML={{ __html: svg }} />
 }
 
+/** Only the opening reel, for a big screen that has a bill screen beside it: /customer?reel */
+const JUST_REEL = new URLSearchParams(location.search).has('reel')
+export const useCustomer = () => useSocket<View>('customer').state
+
 /** The customer sees the same cups and the same strip of paper as the till, from their side of the counter. */
 export default function Customer() {
   const { state: s } = useSocket<View>('customer'), root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), stage = useRef<Stage>(null)
@@ -33,7 +37,7 @@ export default function Customer() {
   useEffect(() => { const f = () => setTall(innerHeight > innerWidth); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
 
   const every = s ? [...s.lines.flatMap((l) => l.flavours), ...s.tub.flavours] : [], all = [...new Map(every.map((f) => [f.id, f])).values()], filling = !!s && s.stage === 'open' && (s.tub.flavours.length > 0 || s.tub.grams > 0)
-  const scene: Scene = !s || (s.stage === 'open' && !s.lines.length && !filling) ? 'reel' : s.stage === 'open' ? 'fill' : s.stage === 'done' ? 'thanks' : 'pay'
+  const scene: Scene = JUST_REEL || !s || (s.stage === 'open' && !s.lines.length && !filling) ? 'reel' : s.stage === 'open' ? 'fill' : s.stage === 'done' ? 'thanks' : 'pay'
   const star = scene === 'reel' ? REEL[n % REEL.length] : all.at(-1), set = star ? lookOf(star).set : '#DCE7EE'
 
   useEffect(() => {

@@ -10,7 +10,7 @@ echo "1/3 Tools"
 sudo apt-get install -y -qq python3-venv python3-opencv python3-numpy v4l-utils curl chromium wlr-randr
 echo "2/3 The counter"
 [ -d .venv ] || python3 -m venv --system-site-packages .venv
-.venv/bin/pip install -q -e "server"
+.venv/bin/pip install -q -e "server" pyserial websockets
 echo "3/3 Link for phones"
 mkdir -p bin
 [ -x bin/cloudflared ] || { curl -fsSL -o bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64 && chmod +x bin/cloudflared; }

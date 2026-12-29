@@ -2,6 +2,7 @@ import '@fontsource-variable/anek-latin/wdth.css'
 import './style.css'
 import './film.css'
 import './room.css'
+import './bill.css'
 import { LockKeyhole } from 'lucide-react'
 import { Component, lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -15,7 +16,7 @@ import { useWatch, WatchProvider } from './watch'
 import Sell from './Sell'
 import SignIn from './SignIn'
 
-const Customer = lazy(() => import('./Customer')), Day = lazy(() => import('./Day')), Scan = lazy(() => import('./Scan')), Setup = lazy(() => import('./Setup'))
+const Customer = lazy(() => import('./Customer')), Bill = lazy(() => import('./Bill')), Day = lazy(() => import('./Day')), Scan = lazy(() => import('./Scan')), Setup = lazy(() => import('./Setup'))
 const PAGES = [['/', 'Sell'], ['/day', 'Day'], ['/settings', 'Settings']] as const
 
 function Counter() {
@@ -69,4 +70,4 @@ class Safe extends Component<{ children: ReactNode }, { bad: boolean }> {
 
 // after an update, a page left open asks for files that are gone: load the new page instead
 addEventListener('vite:preloadError', (e) => { e.preventDefault(); location.reload() })
-createRoot(document.getElementById('root')!).render(<Safe><Suspense fallback={null}>{location.pathname === '/customer' ? <Customer /> : <Counter />}</Suspense></Safe>)
+createRoot(document.getElementById('root')!).render(<Safe><Suspense fallback={null}>{location.pathname === '/customer' ? <Customer /> : location.pathname === '/bill' ? <Bill /> : <Counter />}</Suspense></Safe>)

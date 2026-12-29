@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts everything on the Raspberry Pi: the counter, the scale reader, the link for phones, and both screens.
+# Starts everything on the Raspberry Pi: the counter, the scale reader, the link for phones, the monitor and the bill screen.
 cd "$(dirname "$0")/.."
 [ -n "${BOOMERANG_GROUP:-}" ] || BOOMERANG_GROUP=1 exec setsid -w bash "$PWD/scripts/start.sh"   # its own group, so stopping it stops only this
 mkdir -p data
@@ -18,8 +18,6 @@ screen() {   # name, address, left edge. X11 mode, because a Wayland window can'
   again "$BROWSER" --ozone-platform=x11 --user-data-dir="$HOME/.config/boomerang-$1" --kiosk --auto-accept-camera-and-microphone-capture --app="http://localhost:8000$2" \
     --window-position="$3,0" --noerrdialogs --disable-session-crashed-bubble --no-first-run --password-store=basic >/dev/null 2>&1 &
 }
-# The staff screen is the left monitor. The customer's is the one to its right.
-RIGHT=$(wlr-randr 2>/dev/null | awk '/Position:/{split($2,p,",");if(p[1]>m)m=p[1]}END{print m+0}')
-screen staff / 0
-[ "$RIGHT" -gt 0 ] && screen customer /customer "$RIGHT"
-wait
+screen flavours "/customer?reel" 0                               # the monitor: ice cream, going and coming
+again "$PY" display/send.py >>data/display.log 2>&1 &             # the small display on USB: the bill and its QR
+wait                                                              # the till itself opens on the laptop: scripts/dashboard.ps1
