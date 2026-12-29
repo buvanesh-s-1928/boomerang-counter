@@ -63,7 +63,14 @@ def windows(bgr: np.ndarray) -> list[np.ndarray]:
 
 
 def straighten(bgr: np.ndarray, q: np.ndarray) -> np.ndarray:
-    return cv2.warpPerspective(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), cv2.getPerspectiveTransform(q, TARGET), (W, H), borderMode=cv2.BORDER_REPLICATE)
+    return cv2.warpPerspective(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), cv2.getPerspectiveTransform(q, TARGET), (W, H), borderMode=cv2.BORDER_CONSTANT, borderValue=255)      # outside the picture is never frame
+
+
+def framed(s: np.ndarray) -> bool:
+    """The display has its dark frame on all four sides. Nothing else in the picture does, and neither does a display that is cut off."""
+    inside = float(np.median(s[30:85, 20:236]))
+    sides = s[:7, 20:236], s[106:, 20:236], s[20:92, :4], s[20:92, 252:]
+    return all(float(np.median(e)) < inside * .72 for e in sides)
 
 
 class Digits:
@@ -72,6 +79,8 @@ class Digits:
 
     def read(self, straight: np.ndarray) -> tuple[Reading, str]:
         """The number, and what stops it from being used ("" when nothing does)."""
+        if not framed(straight):
+            return Reading(), "Can't see the whole display"
         x = straight.astype(np.float32)
         self.net.setInput(((x - x.mean()) / (x.std(ddof=1) + 5))[None, None])
         o = self.net.forward()[0]
