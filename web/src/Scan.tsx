@@ -2,6 +2,7 @@ import gsap from 'gsap'
 import { Plus, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type Menu } from './api'
+import { openCamera } from './camera'
 import known from './eye/known.json'
 import { wake, type Look } from './eye/clip'
 import { inkOn, lookOf } from './film/looks'
@@ -30,10 +31,10 @@ export default function Scan({ menu, demo, cup, onUse, onClose }: { menu: Menu; 
     if (step !== 'aim') return
     let live = true, stream: MediaStream | undefined
     if (!navigator.mediaDevices) { setCam('off'); return }
-    navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'environment' } }).then((s) => {
+    openCamera({ width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'environment' }).then((s) => {
       if (!live) return s.getTracks().forEach((t) => t.stop())
       stream = s; for (const v of [video.current, haze.current]) if (v) { v.srcObject = s; v.play().catch(() => {}) } setCam('on')
-    }).catch((e) => { if (live) { setCam('off'); setWhy(e.name === 'NotAllowedError' ? 'The browser blocked the camera. Allow it in the address bar.' : 'No camera on this computer.') } })
+    }).catch((e) => { if (live) { setCam('off'); setWhy(e.name === 'NotAllowedError' ? 'The browser blocked the camera. Allow it in the address bar.' : e.name === 'NotFoundError' ? 'No camera on this computer.' : 'The camera is busy. Close other programs that use it.') } })
     return () => { live = false; stream?.getTracks().forEach((t) => t.stop()) }
   }, [step])
 

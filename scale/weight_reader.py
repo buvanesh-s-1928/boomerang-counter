@@ -275,7 +275,15 @@ class Counter:
             self.sent, self.down = None, True
 
 
-def open_camera(index: int, exposure: int | None = None):
+def lasting(camera: int | str) -> int | str:
+    """A camera's own name. Its number can change when the Pi restarts, and then the wrong camera would read the scale."""
+    for link in sorted(Path("/dev/v4l/by-id").glob("*")) if isinstance(camera, int) else []:
+        if link.resolve().name == f"video{camera}":
+            return str(link)
+    return camera
+
+
+def open_camera(index: int | str, exposure: int | None = None):
     cap = cv2.VideoCapture(index, cv2.CAP_V4L2 if sys.platform == "linux" else cv2.CAP_ANY)
     if not cap.isOpened():
         sys.exit(f"Camera {index} did not open. Run --list to see the cameras.")
@@ -285,7 +293,7 @@ def open_camera(index: int, exposure: int | None = None):
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
     if sys.platform == "linux":   # 1 = 50 Hz, India's mains: the cameras default to 60 Hz, which flickers under indoor lights
         for c in ["power_line_frequency=1"] + (["auto_exposure=3"] if exposure is None else ["auto_exposure=1", f"exposure_time_absolute={exposure}"]):
-            subprocess.run(["v4l2-ctl", "-d", f"/dev/video{index}", "-c", c], capture_output=True)
+            subprocess.run(["v4l2-ctl", "-d", index if isinstance(index, str) else f"/dev/video{index}", "-c", c], capture_output=True)
     return cap
 
 
@@ -305,7 +313,7 @@ def list_cameras():
         cap.release()
 
 
-def setup(frame: np.ndarray, a, light: bool | None, camera: int):
+def setup(frame: np.ndarray, a, light: bool | None, camera: int | str):
     fh, fw = frame.shape[:2]
     if a.box:
         box = [v / n for v, n in zip(a.box, (fw, fh, fw, fh))]
@@ -322,7 +330,7 @@ def setup(frame: np.ndarray, a, light: bool | None, camera: int):
     while not (places.isdigit() and len(places) == 1):
         places = input("How many digits after the decimal point? (0 if there is no point) ").strip()
     angle, r = level(frame, box, light, int(places))
-    CONFIG.write_text(json.dumps({"camera": camera, "box": box, "angle": angle, "unit": unit, "decimals": int(places),
+    CONFIG.write_text(json.dumps({"camera": lasting(camera), "box": box, "angle": angle, "unit": unit, "decimals": int(places),
                                   "light_digits": light, "flip": a.flip, "exposure": a.exposure}, indent=2))
     print(f"Saved. Tilt {angle:g} degrees. It reads {r.text or 'nothing'} (confidence {r.confidence:.0%}).")
 

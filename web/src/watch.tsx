@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from './api'
+import { openCamera } from './camera'
 import { held, Held, type Box } from './held'
 
 /** Phone watch: this laptop's own webcam looks twice a second for a phone being used at the counter. Nothing else is noted.
@@ -20,7 +21,7 @@ export function WatchProvider({ children }: { children: ReactNode }) {
     const video = document.createElement('video'); video.muted = true; video.playsInline = true
     end.current = () => { if (dead) return; dead = true; clearTimeout(timer); s?.getTracks().forEach((t) => t.stop()); eye?.terminate(); setOn(false); setStarting(false); setStream(null); setPhone(null) }
     try {
-      s = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, ...(id ? { deviceId: { exact: id } } : {}) } })
+      s = id ? await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, deviceId: { exact: id } } }) : await openCamera({ width: 640, height: 480 }, '')
       if (dead) return s.getTracks().forEach((t) => t.stop())
       const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'), used = s.getVideoTracks()[0].getSettings().deviceId ?? ''
       setCameras(list); setCamera(used); localStorage.setItem('camera', used)

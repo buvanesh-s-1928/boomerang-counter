@@ -15,7 +15,7 @@ again "$PY" scripts/link.py >>data/link.log 2>&1 &
 
 BROWSER=$(command -v chromium || command -v chromium-browser)
 screen() {   # name, address, left edge. X11 mode, because a Wayland window can't choose its monitor
-  again "$BROWSER" --ozone-platform=x11 --user-data-dir="$HOME/.config/boomerang-$1" --kiosk --app="http://localhost:8000$2" \
+  again "$BROWSER" --ozone-platform=x11 --user-data-dir="$HOME/.config/boomerang-$1" --kiosk --auto-accept-camera-and-microphone-capture --app="http://localhost:8000$2" \
     --window-position="$3,0" --noerrdialogs --disable-session-crashed-bubble --no-first-run --password-store=basic >/dev/null 2>&1 &
 }
 # The staff screen is the left monitor. The customer's is the one to its right.
