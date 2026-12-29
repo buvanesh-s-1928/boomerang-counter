@@ -1,5 +1,6 @@
 import gsap from 'gsap'
 import * as THREE from 'three'
+import { smallCard } from './card'
 import { lookOf, type LookOf } from './looks'
 import { Dust, type Parts } from './dust'
 import { cream, pieces, studioLight, unpack, type Clay } from './scoop'
@@ -54,7 +55,9 @@ export class Stage {
   private raf = 0
   private t = 0
   private off = false
-  private sharp = 1
+  private small = smallCard()
+  private sharp = this.small ? .6 : 1
+  private until = 0
   private slow = 0
   private frames = 0
   private ro: ResizeObserver
@@ -64,7 +67,7 @@ export class Stage {
   placed: ((at: { x: number; y: number }[]) => void) | null = null
 
   constructor(private canvas: HTMLCanvasElement, private lite = false) {
-    this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
+    this.r = new THREE.WebGLRenderer({ canvas, antialias: !this.small, alpha: true, powerPreference: 'high-performance' })
     this.r.toneMapping = THREE.NeutralToneMapping; this.r.shadowMap.enabled = true; this.r.shadowMap.autoUpdate = false; this.r.shadowMap.type = THREE.VSMShadowMap; this.r.setClearAlpha(0)
     this.scene.environment = studioLight(this.r); this.scene.environmentIntensity = .8
     const key = this.key; key.position.set(-3.6, 5, 3); key.castShadow = true
@@ -73,25 +76,30 @@ export class Stage {
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: .26, color: '#2a0f20' })); this.floor.rotation.x = -Math.PI / 2; this.floor.position.y = -.77; this.floor.receiveShadow = true
     this.wing = boomerang(); this.wing.visible = false
     this.scene.add(key, this.floor, this.hero, this.wing)
-    this.ready = Promise.all([shape(1, this.fine), shape(2, this.rough)]).then(() => {})
+    this.stir(); this.ready = Promise.all([shape(1, this.fine), shape(2, this.rough)]).then(() => {})
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(canvas); this.size()
     // if the graphics card drops the picture, light it again once it is back
     canvas.addEventListener('webglcontextrestored', () => { if (!this.off) this.scene.environment = studioLight(this.r) })
     let last = performance.now()
-    const tick = (n: number) => { this.raf = requestAnimationFrame(tick); const real = (n - last) / 1000; last = n; this.pace(real); this.draw(Math.min(.05, real)) }
+    const tick = (n: number) => { this.raf = requestAnimationFrame(tick); const real = (n - last) / 1000; last = n; this.pace(real); if (!(this.small && this.lite) || this.moving(n)) this.draw(Math.min(.05, real)) }
     this.raf = requestAnimationFrame(tick)
   }
   private get fine() { return this.lite ? .4 : .58 }
   private get rough() { return this.lite ? .26 : .42 }
 
+  /** Something on the set is about to move. On a small card the shadows rest otherwise, and the till's picture stands still. */
+  private stir(secs = 3) { this.until = Math.max(this.until, performance.now() + secs * 1000) }
+  private moving(n: number) { return n < this.until || !!this.dust || this.wing.visible }
   private size() {
+    this.stir(.5)
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1
     this.r.setPixelRatio(this.lite ? Math.min(devicePixelRatio * 1.25, 2) * Math.max(.8, this.sharp) : Math.min(devicePixelRatio, 2, 2560 / w) * this.sharp); this.r.setSize(w, h, false); this.cam.aspect = w / h
   }
   /** Keeps it smooth on a weak graphics card: fewer shadow updates first, then a slightly softer picture. */
   private pace(dt: number) {
     this.frames++
-    this.r.shadowMap.needsUpdate = this.sharp === 1 || this.frames % 3 === 0
+    this.r.shadowMap.needsUpdate = this.small ? this.frames % 5 === 0 && this.moving(performance.now()) : this.sharp === 1 || this.frames % 3 === 0
+    if (this.small) return
     if (this.dust || dt > .25) return                                 // a pause is not slowness
     this.slow = this.slow * .97 + dt * .03
     if (this.frames < 45 || this.slow < .021 || this.sharp < .6) return
@@ -126,7 +134,7 @@ export class Stage {
   }
   private drop(s: THREE.Object3D) { s.removeFromParent(); s.traverse((o) => { if (o instanceof THREE.Mesh) { const m = o.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose() } if (o instanceof THREE.InstancedMesh) o.dispose() }) }
 
-  private shoot(to: Partial<Stage['shot']>, secs = 1.5) { gsap.to(this.shot, { ...to, duration: calm() ? 0 : secs, ease: 'power3.inOut', overwrite: true }) }
+  private shoot(to: Partial<Stage['shot']>, secs = 1.5) { this.stir(); gsap.to(this.shot, { ...to, duration: calm() ? 0 : secs, ease: 'power3.inOut', overwrite: true }) }
 
   /** A full tub. The last one leaves on the left as it arrives from the right. */
   async solo(of: Ref | Ref[], o: { side?: number; z?: number; y?: number; look?: number } = {}) {
@@ -135,6 +143,7 @@ export class Stage {
     this.wanted = key
     const s = await this.served(of, true)
     if (this.wanted !== key || this.off) return this.drop(s)
+    this.stir(4)
     const old = this.now, quick = calm(); this.now = s; this.hero.add(s); this.hero.visible = true
     this.clearCups()
     if (old) gsap.to(old.position, { x: -8, duration: quick ? 0 : .9, ease: 'power3.in', onComplete: () => this.drop(old) })
@@ -142,6 +151,7 @@ export class Stage {
   }
   /** Set down gently into its place. */
   private land(s: THREE.Object3D, y: number, k: number, delay = 0) {
+    this.stir(delay + 2)
     if (calm()) return s.position.setY(y)
     s.scale.setScalar(.001); s.position.y = y + .35
     gsap.timeline({ delay }).to(s.scale, { x: k, y: k, z: k, duration: .75, ease: 'expo.out' }).to(s.position, { y, duration: .6, ease: 'power3.inOut' }, .05)

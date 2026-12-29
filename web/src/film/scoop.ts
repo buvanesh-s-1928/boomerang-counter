@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { smallCard } from './card'
 import type { Bit, LookOf } from './looks'
 
 /** Ice cream, sculpted once and dressed in any flavour. */
@@ -67,7 +68,7 @@ function crystals() {
 export type Cream = THREE.MeshPhysicalMaterial & { dress: (l: LookOf) => void; tints: Record<'uBase' | 'uDeep' | 'uRipple', { value: THREE.Color }> & { uMuch: { value: number } } }
 /** Cream lets light in a little way: folds glow in their own deeper colour instead of going grey, and thin edges go pale. */
 export function cream(l: LookOf): Cream {
-  const m = new THREE.MeshPhysicalMaterial({ roughness: .5, sheen: .12, sheenRoughness: .7, clearcoat: .16, clearcoatRoughness: .35, specularIntensity: .4 }) as Cream
+  const m = new THREE.MeshPhysicalMaterial(smallCard() ? { roughness: .55, specularIntensity: .4 } : { roughness: .5, sheen: .12, sheenRoughness: .7, clearcoat: .16, clearcoatRoughness: .35, specularIntensity: .4 }) as Cream
   const u = { uBase: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uRipple: { value: new THREE.Color() }, uMuch: { value: 0 }, uIce: { value: crystals() } }
   m.tints = u
   m.dress = (k) => { u.uBase.value.set(k.base); u.uDeep.value.set(k.deep); u.uRipple.value.set(k.ripple ?? k.deep); u.uMuch.value = k.ripple ? k.much ?? .3 : 0; m.sheenColor = new THREE.Color(k.base).lerp(new THREE.Color('#fff'), .6) }
@@ -117,7 +118,7 @@ function shape(kind: Bit['kind']) {
 export function pieces(body: THREE.BufferGeometry, l: LookOf, seed: number): THREE.Group {
   const out = new THREE.Group(), r = seeded(seed * 977 + 31), pos = body.attributes.position, nor = body.attributes.normal, o = new THREE.Object3D(), v = new THREE.Vector3(), nn = new THREE.Vector3(), c = new THREE.Color()
   for (const b of l.bits ?? []) {
-    const m = new THREE.InstancedMesh(shape(b.kind), new THREE.MeshPhysicalMaterial({ roughness: b.kind === 'chip' ? .38 : .55, clearcoat: b.kind === 'crumb' ? 0 : .25, clearcoatRoughness: .4 }), b.n)
+    const m = new THREE.InstancedMesh(shape(b.kind), new THREE.MeshPhysicalMaterial({ roughness: b.kind === 'chip' ? .38 : .55, clearcoat: b.kind === 'crumb' || smallCard() ? 0 : .25, clearcoatRoughness: .4 }), b.n)
     for (let k = 0, tries = 0; k < b.n && tries < 6000; tries++) {
       const i = (r() * pos.count) | 0; v.fromBufferAttribute(pos, i); nn.fromBufferAttribute(nor, i)
       if (v.y < -.55 || (Math.abs(v.y) > .8 && r() < .75)) continue              // a sphere's points crowd at its poles
