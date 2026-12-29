@@ -10,7 +10,9 @@ again() { while true; do "$@" 9>&-; sleep 3; done; }      # start it again if it
 
 again "$PY" -m boomerang >>data/counter.log 2>&1 &
 until curl -fs http://127.0.0.1:8000/api/health >/dev/null; do sleep .5; done
-[ -f scale/weight_config.json ] && again "$PY" scale/weight_reader.py --post >>data/scale.log 2>&1 &
+if [ -f scale/weight_config.json ]; then again "$PY" scale/weight_reader.py --post >>data/scale.log 2>&1 &   # another scale, set up by hand
+else again "$PY" scale/lcd_reader.py --post >>data/scale.log 2>&1 &   # the kitchen scale: finds its display by itself
+fi
 again "$PY" scripts/link.py >>data/link.log 2>&1 &
 
 BROWSER=$(command -v chromium || command -v chromium-browser)

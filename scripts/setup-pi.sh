@@ -23,4 +23,4 @@ Name=Boomerang
 Exec=bash "$PWD/scripts/start.sh"
 D
 echo "Done. It starts by itself after a reboot, or now with:  bash scripts/start.sh"
-[ -f scale/weight_config.json ] || echo "Next, show it the scale:  cd scale && ../.venv/bin/python weight_reader.py --setup"
+echo "To aim the scale's webcam, while the counter runs:  touch data/aim   (Esc closes it)"
